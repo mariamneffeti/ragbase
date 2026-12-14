@@ -12,7 +12,13 @@ import redis.asyncio as aioredis
 from app.api.v1 import chat, documents
 from app.core.config import settings
 from app.core.request_limits import RequestBodyLimitMiddleware
-from app.services.llm import LLMService, LLMServiceError
+from app.services.cache import AnswerCache, SingleFlight
+from app.services.llm import (
+    LLM_MODEL_NAME,
+    LLM_PROMPT_VERSION,
+    LLMService,
+    LLMServiceError,
+)
 from app.utils.file_validator import FileValidationError
 from app.core.rate_limiter import (
     RateLimitExceededError,
@@ -36,12 +42,20 @@ async def lifespan(app: FastAPI):
         redis_client = aioredis.from_url(
             settings.REDIS_URL.get_secret_value(),
             decode_responses=True,
+            socket_timeout=settings.REDIS_SOCKET_TIMEOUT_SECONDS,
+            socket_connect_timeout=settings.REDIS_CONNECT_TIMEOUT_SECONDS,
         )
         await redis_client.ping()
 
         app.state.redis = redis_client
         app.state.llm_service = LLMService()
         app.state.rate_limiter = RateLimiterService(redis_client=redis_client)
+        app.state.answer_cache = AnswerCache(
+            redis_client,
+            SingleFlight(),
+            model=LLM_MODEL_NAME,
+            prompt_version=LLM_PROMPT_VERSION,
+        )
     except Exception as exc:
         logger.critical(
             "Startup aborted — service initialization failed: %s", exc, exc_info=True

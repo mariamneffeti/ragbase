@@ -77,6 +77,7 @@ async def ingest_raw_text(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Service temporarily unavailable.",
         )       
+    answer_cache = request.app.state.answer_cache
     try:
         vector_store = VectorStoreService(tenant_id=tenant_id)
     except ValueError as exc:
@@ -156,11 +157,16 @@ async def ingest_raw_text(
                 document_id,
                 exc_info=True,
             )
+        # A failed/partial upsert can still have changed the namespace. Rotate
+        # the version even after a successful rollback: a cache miss is cheap,
+        # a stale answer is not.
+        await answer_cache.invalidate(tenant_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to save document into the knowledge base.",
         ) from exc
 
+    await answer_cache.invalidate(tenant_id)
     return IngestResponse(document_id=document_id, chunks_processed=len(vectors_to_upsert))
 @router.get("/list", response_model=list[DocumentSummary])
 async def list_documents(
@@ -248,6 +254,7 @@ async def upload_document(
             detail="Service temporarily unavailable.",
         ) from exc
 
+    answer_cache = request.app.state.answer_cache
     try:
         vector_store = VectorStoreService(tenant_id=tenant_id)
     except ValueError as exc:
@@ -260,10 +267,12 @@ async def upload_document(
         result = await ingestion.ingest_file(file, document_id=str(uuid.uuid4()))
     except IngestionError as exc:
         logger.error("Upload ingestion failed for tenant '%s'", tenant_id, exc_info=True)
+        await answer_cache.invalidate(tenant_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Document ingestion failed. Please try again later.",
         ) from exc
+    await answer_cache.invalidate(tenant_id)
     return result
 
 @router.delete("/{document_id}")
@@ -281,6 +290,7 @@ async def delete_document(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Service temporarily unavailable.",
         )          
+    answer_cache = request.app.state.answer_cache
     try:
         vector_store = VectorStoreService(tenant_id=tenant_id)
     except ValueError as exc:
@@ -315,8 +325,12 @@ async def delete_document(
             tenant_id,
             exc_info=True,  
         )
+        # A partially completed delete must not leave cached answers that quote
+        # the removed chunks.
+        await answer_cache.invalidate(tenant_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to delete document from the knowledge base.",
         ) from exc
+    await answer_cache.invalidate(tenant_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

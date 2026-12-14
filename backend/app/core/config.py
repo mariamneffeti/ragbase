@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     REDIS_URL: SecretStr
     SUPABASE_URL: SecretStr
 
+    # Keep cache/rate-limit calls bounded. Without these, a stalled Redis can
+    # hold a request open indefinitely.
+    REDIS_SOCKET_TIMEOUT_SECONDS: float = 2.0
+    REDIS_CONNECT_TIMEOUT_SECONDS: float = 2.0
+
     @model_validator(mode="after")
     def check_production_safety(self):
         if self.ENV == "production" and self.DISABLE_AUTH:

@@ -11,6 +11,7 @@ with patch("tiktoken.get_encoding", return_value=_offline_tokenizer):
     from app.main import app
 from app.api.dependencies.auth import get_current_user
 from app.core.rate_limiter import RateLimiterService
+from app.services.cache import AnswerCache, SingleFlight
 
 @pytest_asyncio.fixture
 async def fake_redis():
@@ -26,6 +27,12 @@ async def client(fake_redis):
     llm_mock = MagicMock()
     llm_mock.generate_rag_response = AsyncMock(return_value="Hello world")
     app.state.llm_service = llm_mock
+    app.state.answer_cache = AnswerCache(
+        fake_redis,
+        SingleFlight(),
+        model="test-model",
+        prompt_version="test-prompt",
+    )
     app.dependency_overrides[get_current_user] = _fake_get_current_user
     try:
         with patch.object(
