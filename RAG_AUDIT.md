@@ -5,7 +5,7 @@
 **Repository:** `C:\Users\user\documents\saas`  
 **Scope:** committed source, configuration, documentation, tests, and the local working tree at audit time; no source files were modified during the audit. P1.1 changes were implemented afterward and are recorded in the post-audit update below.  
 **Method:** static code reading, targeted local probes, test execution, frontend build. No live Pinecone, Groq, Supabase, or Redis production calls were made. No destructive actions were performed against external systems.  
-**Post-audit update:** 2026-12-14 — P1.1 (cache lifecycle and failure handling) implemented and verified; test baseline moved from 32 to 49 passing tests.
+**Post-audit update:** 2026-12-14 — P1.1 (cache lifecycle and failure handling) implemented and verified; test baseline moved from 32 to 49 passing tests. 2026-12-16 — P1.2 (durable ingestion registry/worker/reconciliation), P1.3 (health/readiness), and P1.4 (input validation and error mapping) implemented and verified; test suite now 111 passing.
 
 ## Overall Assessment (Read This First)
 
@@ -20,8 +20,8 @@ RagBase has a credible security skeleton and a clean module layout, but the RAG 
 | RAG retrieval and generation | 2 | Dense top-5 retrieval, no threshold, no rerank, no citations, minimal prompt. |
 | Ingestion | 2 | Works for small files, but inline, non-durable, no document registry, no dedup, no status. |
 | Caching and rate limiting | 3 → 4 (post-P1.1) | Good atomic Lua limiter; P1.1 added versioned cache keys, mutation invalidation, fallback exclusion, best-effort Redis handling, timeouts, and process-local single-flight. |
-| Error handling | 3 | Custom exceptions and generic client errors, but inconsistent status codes and unhandled paths remain (P1.4 pending). |
-| Testing | 2 → 3 (post-P1.1) | 32 passing tests at audit time; P1.1 added 17 cache lifecycle/failure tests, for 49 total. Key external services are still mocked. |
+| Error handling | 3 → 4 (post-P1.4) | Standardized `{detail, error_code}` envelope; P1.4 added input validation, tenant claim checks, and 4xx/5xx mapping. |
+| Testing | 2 → 4 (post-P1.4) | 32 passing tests at audit time; now 111 passing, including cache lifecycle, registry/worker, health, validation, and error-mapping tests. Key external services are still mocked. |
 | Observability | 1 | Basic text logging only. No metrics, tracing, token/cost tracking, or retrieval-score logging. |
 | Production readiness | 2 | Non-root Docker image is good; health/readiness fixed in P1.3; no deployment pipeline or monitoring. |
 | Documentation accuracy | 2 | README is partly honest, but `ARCHITECTURE.md` describes many features that do not exist. |
@@ -64,6 +64,37 @@ P1.1 was implemented after the audit snapshot. The original findings below are r
 | Live Pinecone/Groq/Supabase | ❓ Still unverified |
 
 **Remaining P1.1 limitations:** single-flight is process-local (not cross-instance); a total Redis outage still fails at the fail-closed rate limiter before the cache path; cache hit/miss metrics and `maxmemory`/eviction policy remain open (P2.6 / deployment work).
+
+### Post-Audit Update — P1.4 Implemented
+
+P1.4 was implemented on 2026-12-16. The original P1.4 findings below remain as the audit-time baseline.
+
+**What changed**
+
+- Added `backend/app/core/errors.py` (`APIError`) and a standardized `{detail, error_code}` envelope across exception handlers in `backend/app/main.py`; added handlers for generic HTTP errors (404/405/etc.), request validation (`VALIDATION_ERROR`), and 413 body-limit responses (`REQUEST_TOO_LARGE`).
+- `backend/app/api/v1/chat.py`: trims `message` before validation so whitespace-only input returns `422`; maps embedding/query upstream failures to `502` (`EMBEDDING_FAILED`, `VECTOR_QUERY_FAILED`); rate-limiter failures return `503 RATE_LIMITER_UNAVAILABLE`.
+- `backend/app/api/v1/documents.py`: pre-validates uploaded document text extraction synchronously and returns `422 DOCUMENT_UNPROCESSABLE` for empty/scanned/corrupt files before registering a pending row; maps vector list/delete/reconcile upstream failures to `502`; keeps the reconciliation safety abort as `409 RECONCILIATION_ABORTED`.
+- `backend/app/api/dependencies/auth.py`: validates `sub`, `app_metadata`, and `tenant_id` claim types and lengths (max 255/128), returning `401 INVALID_TENANT_CLAIM` for missing/invalid tenant claims.
+- `backend/app/core/rate_limiter.py`: any backing-store failure becomes `RateLimiterError` (`503`), not an unhandled `500`; cache read/write/version failures still degrade to a miss/no-op (`200` answer).
+- `backend/app/services/vector_store.py`, `backend/app/utils/file_validator.py`, `backend/app/tasks/reconciliation.py`: hardened provider response validation, filename length/control-character checks, and index-unavailable reconciliation mapping.
+- Tests: `backend/tests/integration/test_input_validation.py`, `backend/tests/unit/test_auth_validation.py`, plus request-limit error-code assertion.
+
+**Verification**
+
+| Check | Result |
+|---|---|
+| `cd backend; .venv\Scripts\python.exe -m pytest -q` | **111 passed, 1 warning in 14.78s** |
+| `cd backend; .venv\Scripts\python.exe -m compileall -q app tests` | Passed |
+| Whitespace-only chat -> 422, not 500 | Covered |
+| Empty/whitespace/scanned/corrupt upload -> 400/422 | Covered |
+| Cache outage -> 200 answer; rate-limiter outage -> 503 | Covered |
+| Upstream embedding/vector/delete/reconcile failures -> 502 | Covered |
+| Invalid tenant claim types/lengths -> 401 | Covered (unit + integration) |
+| 404/413/422 responses include `error_code` | Covered |
+| Docker build/runtime | ❓ Still blocked (daemon unavailable) |
+| Live Pinecone/Groq/Supabase | ❓ Still unverified |
+
+**Remaining P1.4 limitations:** error codes are defined inline rather than via a shared enum/constants module; real JWT/JWKS verification and live upstream failures remain mocked/offline; Docker/live environment verification remains unavailable.
 
 ### Verification Legend
 
@@ -119,6 +150,8 @@ P1.1 was implemented after the audit snapshot. The original findings below are r
 | `cd backend; .venv\Scripts\python.exe -m compileall -q app tests` (post-P1.2) | Passed |
 | `cd backend; .venv\Scripts\python.exe -m pytest -q` (post-P1.3) | **65 passed, 1 warning in 3.27s** |
 | `cd backend; .venv\Scripts\python.exe -m compileall -q app tests` (post-P1.3) | Passed |
+| `cd backend; .venv\Scripts\python.exe -m pytest -q` (post-P1.4) | **111 passed, 1 warning in 14.78s** |
+| `cd backend; .venv\Scripts\python.exe -m compileall -q app tests` (post-P1.4) | Passed |
 
 ---
 
@@ -1749,19 +1782,27 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
   - Full suite: **65 passed, 1 warning in 3.27s**; `compileall` passed.
 - **Remaining:** Docker daemon was unavailable in this environment, so `docker build` / `docker run` health status could not be executed live. Readiness probes contact Pinecone on each call (bounded by timeout); deployment checks should continue to use `/ready` while Docker liveness uses `/live`.
 
-#### P1.4 Harden input validation and error mapping
+#### P1.4 Harden input validation and error mapping — ✅ Implemented (2026-12-16)
 
-- **Why:** Whitespace-only chat returns 500; empty/scanned documents return 500; Redis/cache errors return 500; upstream search failures return 500 instead of 502. These are small bugs that make the API look unreliable.
-- **What is missing:** `strip()`/empty checks; consistent 4xx for document/user errors; consistent 502/503 for upstream failures; cache error handling; tenant claim type/length validation; standardized error codes.
-- **Files:** `backend/app/api/v1/chat.py`, `backend/app/api/v1/documents.py`, `backend/app/tasks/ingestion.py`, `backend/app/services/vector_store.py`, `backend/app/api/dependencies/auth.py`, `backend/app/main.py`, tests.
+- **Why:** Whitespace-only chat returned 500; empty/scanned documents returned 500; Redis/cache errors returned 500; upstream search failures returned 500 instead of 502. These were small bugs that made the API look unreliable.
+- **What was missing:** `strip()`/empty checks; consistent 4xx for document/user errors; consistent 502/503 for upstream failures; cache error handling; tenant claim type/length validation; standardized error codes.
+- **Implemented:**
+  - Input trimming and validation for chat messages and text ingestion; upload-time extraction preflight rejects empty/scanned/corrupt files with `422 DOCUMENT_UNPROCESSABLE` before creating a pending document (`backend/app/api/v1/chat.py`, `backend/app/api/v1/documents.py`).
+  - `APIError` plus global handlers for validation, generic HTTP errors, file validation, vector store, LLM, rate limiting, and unhandled errors; standardized `{detail, error_code}` envelope (`backend/app/core/errors.py`, `backend/app/main.py`, `backend/app/core/request_limits.py`).
+  - Tenant claim type/length validation for `sub`, `app_metadata`, and `tenant_id` (`backend/app/api/dependencies/auth.py`).
+  - Upstream embedding/vector/list/delete/reconcile failures mapped to `502`; index-unavailable reconciliation distinguished from safety-abort `409`; rate-limiter backing-store failures mapped to `503` without leaking unhandled `500`s (`backend/app/services/vector_store.py`, `backend/app/tasks/reconciliation.py`, `backend/app/core/rate_limiter.py`).
+- **Files:** `backend/app/core/errors.py` (new), `backend/app/api/v1/chat.py`, `backend/app/api/v1/documents.py`, `backend/app/api/dependencies/auth.py`, `backend/app/core/rate_limiter.py`, `backend/app/core/request_limits.py`, `backend/app/main.py`, `backend/app/services/vector_store.py`, `backend/app/utils/file_validator.py`, `backend/app/tasks/reconciliation.py`, tests.
 - **Difficulty:** Easy.
 - **Benefit:** Cleaner API contract, fewer false 5xx alerts, better client behavior.
-- **Verification:**
-  - Whitespace message -> 422/400, not 500.
-  - Scanned/empty PDF -> 422, not 500.
-  - Redis down -> chat still answers or returns a documented 503, not an unhandled 500.
-  - Upstream query failure -> 502.
-  - Add tests for each status code.
+- **Verification (completed):**
+  - Whitespace message -> `422 VALIDATION_ERROR`, not 500 (`test_whitespace_chat_message_returns_422`).
+  - Empty/whitespace/scanned/corrupt upload -> `400 FILE_VALIDATION_FAILED` / `422 DOCUMENT_UNPROCESSABLE` (`test_upload_*`).
+  - Cache outage -> `200` answer; rate-limiter outage -> `503 RATE_LIMITER_UNAVAILABLE` (`test_cache_outage_still_returns_chat_answer`, `test_chat_rate_limiter_outage_returns_503`).
+  - Upstream embedding/vector/list/delete/reconcile/ingest failures -> `502` (`test_chat_*_returns_502`, `test_list_documents_vector_failure_returns_502`, `test_delete_document_vector_failure_returns_502`, `test_reconcile_index_failure_returns_502`, `test_text_ingest_vector_failure_returns_502`).
+  - Invalid tenant claim types/lengths -> `401 INVALID_TENANT_CLAIM` (`tests/unit/test_auth_validation.py`, `test_invalid_tenant_claim_returns_401_*`).
+  - Unknown route/413/422 responses include standardized `error_code` (`test_unknown_route_uses_standard_error_envelope`, `test_request_limits.py`).
+  - Full suite: **111 passed, 1 warning in 14.78s**; `compileall` passed.
+- **Remaining:** live Docker/live provider verification unavailable; real JWT/JWKS token flow remains tested via unit claim validation rather than live Supabase tokens.
 
 #### P1.5 Build a RAG evaluation harness and publish a baseline
 
@@ -1922,7 +1963,7 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
 
 | Phase | Work | Outcome |
 |---|---|---|
-| 1 (1–2 days) | P1.3 healthcheck ~~(done)~~, P1.4 validation/error mapping, P1.1 cache correctness (done) | Immediate reliability/correctness wins; easy to demo. |
+| 1 (1–2 days) | P1.3 healthcheck (done), P1.4 validation/error mapping (done), P1.1 cache correctness (done) | Immediate reliability/correctness wins; easy to demo. |
 | 2 (3–5 days) | P1.2 registry/status/reconciliation, P1.6 deletion/audit | Durable ingestion and real data lifecycle. |
 | 3 (3–5 days) | P1.5 evaluation harness + baseline | Credible RAG evidence; foundation for tuning. |
 | 4 (3–5 days) | P2.1 threshold/filters, P2.2 rerank, P2.3 citations | Measurable quality improvement; strong demo. |
@@ -1976,15 +2017,16 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
 - CI/CD gaps and live Docker build verification (healthcheck itself fixed in P1.3).
 - Documentation that does not match the system.
 
-### 13.4 The most valuable improvements (P1.1 completed; remaining prioritized)
+### 13.4 The most valuable improvements (P1.1, P1.2, P1.3, P1.4 completed; remaining prioritized)
 
 1. **~~Fix cache correctness and failure handling~~ (P1.1 — ✅ completed 2026-12-14).** Versioned keys, mutation invalidation, fallback exclusion, best-effort Redis handling, timeouts, and process-local single-flight are implemented and tested.
 2. **Add a durable document registry, status, and reconciliation** (P1.2). **✅ Completed:** unlocks reliability, updates, deletion, audit, and a credible architecture.
-3. **Build the RAG evaluation harness and publish a baseline** (P1.5). It turns “I built RAG” into “I measured and improved RAG.”
-4. **Add citations plus a similarity threshold and reranking** (P2.1–P2.3). It directly improves grounding and gives users verifiable answers.
-5. **Add observability and expand tests** (P2.6–P2.7). It makes the system debuggable and gives you evidence for interviews.
+3. **Harden input validation and error mapping** (P1.4 — ✅ completed 2026-12-16). Whitespace/empty validation, tenant claim checks, standardized error codes, and 4xx/502/503 mapping are implemented and tested.
+4. **Build the RAG evaluation harness and publish a baseline** (P1.5). It turns “I built RAG” into “I measured and improved RAG.”
+5. **Add citations plus a similarity threshold and reranking** (P2.1–P2.3). It directly improves grounding and gives users verifiable answers.
+6. **Add observability and expand tests** (P2.6–P2.7). It makes the system debuggable and gives you evidence for interviews.
 
-If you only have a weekend: fix the Docker healthcheck, whitespace/empty-document error mapping, add a small evaluation script with 20 questions, and add cache hit/miss metrics. Cache invalidation itself is already implemented (P1.1).
+If you only have a weekend: add a small evaluation script with 20 questions and add cache hit/miss metrics. Cache invalidation, durable ingestion, health/readiness, and input/error mapping are already implemented (P1.1–P1.4).
 
 ### 13.5 Features to be prepared to defend in an AI Engineer interview
 

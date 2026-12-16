@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from app.core.request_limits import RequestBodyLimitMiddleware
@@ -25,6 +27,7 @@ async def test_rejects_oversized_content_length_without_calling_app():
 
     assert called is False
     assert messages[0]["status"] == 413
+    assert json.loads(messages[1]["body"])["error_code"] == "REQUEST_TOO_LARGE"
 
 
 @pytest.mark.asyncio

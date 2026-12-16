@@ -6,11 +6,12 @@ import logging
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, Request, UploadFile, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.dependencies.auth import require_tenant_id
+from app.core.errors import APIError
 from app.core.rate_limiter import RateLimiterError
 from app.repositories.documents import (
     DocumentRecord,
@@ -21,11 +22,13 @@ from app.repositories.documents import (
 from app.services.vector_store import VectorStoreError, VectorStoreService
 from app.tasks.ingestion import (
     DocumentIngestionService,  # kept importable for tests/backward compatibility
+    IngestionError,
     split_into_chunks,
 )
 from app.tasks.reconciliation import (
     DocumentReconciliationService,
     ReconciliationError,
+    ReconciliationUnavailableError,
 )
 from app.utils.file_validator import get_file_validator
 
@@ -56,10 +59,22 @@ class IngestTextRequest(BaseModel):
         description="The raw text content to index.",
     )
 
+    @field_validator("title", "content", mode="before")
+    @classmethod
+    def strip_text_fields(cls, value: str) -> str:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
     @field_validator("title")
     @classmethod
     def sanitize_title(cls, v: str) -> str:
-        return v.strip().replace('"', "").replace("'", "").replace("\\", "")
+        sanitized = " ".join(
+            v.replace('"', "").replace("'", "").replace("\\", "").split()
+        )
+        if not sanitized:
+            raise ValueError("title must contain visible characters.")
+        return sanitized
 
 
 class IngestResponse(BaseModel):
@@ -71,9 +86,10 @@ class IngestResponse(BaseModel):
 def _get_repository(request: Request) -> DocumentRepository:
     repository = getattr(request.app.state, "document_repository", None)
     if repository is None:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Document registry is not initialized.",
+            error_code="DOCUMENT_REGISTRY_UNAVAILABLE",
         )
     return repository
 
@@ -81,9 +97,10 @@ def _get_repository(request: Request) -> DocumentRepository:
 def _get_worker(request: Request):
     worker = getattr(request.app.state, "ingestion_worker", None)
     if worker is None:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Document ingestion worker is not initialized.",
+            error_code="INGESTION_WORKER_UNAVAILABLE",
         )
     return worker
 
@@ -109,9 +126,10 @@ async def _legacy_list_documents(
     try:
         vector_store = VectorStoreService(tenant_id=tenant_id)
     except ValueError as exc:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid tenant context.",
+            error_code="INVALID_TENANT_CONTEXT",
         ) from exc
 
     summaries: list[DocumentSummary] = []
@@ -159,12 +177,45 @@ async def _legacy_list_documents(
             tenant_id,
             exc,
         )
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Failed to retrieve document list from knowledge base.",
+            error_code="VECTOR_STORE_UNAVAILABLE",
         ) from exc
 
     return summaries
+
+
+async def _validate_extractable_content(
+    vector_store: VectorStoreService,
+    content: bytes,
+    content_type: str,
+    filename: str,
+    tenant_id: str,
+) -> None:
+    """Reject unparseable or empty documents before accepting an upload."""
+    ingestion = DocumentIngestionService(vector_store=vector_store)
+    try:
+        extracted = await asyncio.to_thread(
+            ingestion._extract_text, content, content_type, filename
+        )
+        if not extracted or not str(extracted).strip():
+            raise IngestionError("Document text extraction yielded empty content.")
+    except Exception as exc:
+        logger.warning(
+            "Rejected unprocessable document '%s' for tenant '%s': %s",
+            filename,
+            tenant_id,
+            exc,
+        )
+        raise APIError(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "Document content could not be extracted. "
+                "It may be empty, corrupted, or an image-only scan."
+            ),
+            error_code="DOCUMENT_UNPROCESSABLE",
+        ) from exc
 
 
 @router.post(
@@ -182,9 +233,10 @@ async def ingest_raw_text(
         await rate_limiter.check_rate_limit(tenant_id, "documents:ingest", 20, 60)
     except RateLimiterError as exc:
         logger.error("Rate limiter failure: %s", exc)
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Service temporarily unavailable.",
+            error_code="RATE_LIMITER_UNAVAILABLE",
         ) from exc
 
     answer_cache = request.app.state.answer_cache
@@ -195,22 +247,26 @@ async def ingest_raw_text(
         vector_store = VectorStoreService(tenant_id=tenant_id)
     except ValueError as exc:
         logger.warning("Invalid request: %s", exc)
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid request parameters.",
+            error_code="INVALID_TENANT_CONTEXT",
         ) from exc
 
     try:
         chunks = split_into_chunks(payload.content, chunk_size=250, overlap=50)
     except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        raise APIError(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+            error_code="INVALID_DOCUMENT_CONTENT",
         ) from exc
 
     if not chunks:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+        raise APIError(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Content could not be parsed into chunks.",
+            error_code="DOCUMENT_UNPROCESSABLE",
         )
 
     document_id = str(uuid.uuid4())
@@ -228,9 +284,10 @@ async def ingest_raw_text(
         )
     except DocumentRegistryError as exc:
         logger.error("Could not register text document for tenant '%s'", tenant_id)
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Document registry is temporarily unavailable.",
+            error_code="DOCUMENT_REGISTRY_UNAVAILABLE",
         ) from exc
 
     try:
@@ -240,22 +297,25 @@ async def ingest_raw_text(
         record = await repository.get(tenant_id, document_id, include_content=False)
     except DocumentRegistryError as exc:
         logger.error("Could not process text document for tenant '%s'", tenant_id)
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Document registry is temporarily unavailable.",
+            error_code="DOCUMENT_REGISTRY_UNAVAILABLE",
         ) from exc
 
     await answer_cache.invalidate(tenant_id)
 
     if record is None:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Document record disappeared during ingestion.",
+            error_code="INTERNAL_ERROR",
         )
     if record.status == DocumentStatus.FAILED:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        raise APIError(
+            status_code=status.HTTP_502_BAD_GATEWAY,
             detail=record.error or "Document ingestion failed.",
+            error_code="INGESTION_FAILED",
         )
 
     return IngestResponse(
@@ -275,9 +335,10 @@ async def list_documents(
         records = await repository.list_for_tenant(tenant_id)
     except DocumentRegistryError as exc:
         logger.error("Could not read document registry for tenant '%s'", tenant_id)
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Document registry is temporarily unavailable.",
+            error_code="DOCUMENT_REGISTRY_UNAVAILABLE",
         ) from exc
 
     if records:
@@ -296,27 +357,37 @@ async def reconcile_documents(
     try:
         vector_store = VectorStoreService(tenant_id=tenant_id)
     except ValueError as exc:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid tenant context.",
+            error_code="INVALID_TENANT_CONTEXT",
         ) from exc
 
     service = DocumentReconciliationService(repository, vector_store)
     try:
         return await service.reconcile_tenant(tenant_id, dry_run=dry_run)
+    except ReconciliationUnavailableError as exc:
+        logger.error("Reconciliation index failure for tenant '%s': %s", tenant_id, exc)
+        raise APIError(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Knowledge base index is temporarily unavailable.",
+            error_code="VECTOR_STORE_UNAVAILABLE",
+        ) from exc
     except ReconciliationError as exc:
         logger.warning(
             "Reconciliation aborted for tenant '%s': %s", tenant_id, exc
         )
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
+            error_code="RECONCILIATION_ABORTED",
         ) from exc
     except DocumentRegistryError as exc:
         logger.error("Reconciliation registry failure for tenant '%s'", tenant_id)
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Document registry is temporarily unavailable.",
+            error_code="DOCUMENT_REGISTRY_UNAVAILABLE",
         ) from exc
 
 
@@ -331,9 +402,10 @@ async def upload_document(
         await rate_limiter.check_rate_limit(tenant_id, "documents:upload", 20, 60)
     except RateLimiterError as exc:
         logger.error("Rate limiter failure during upload for tenant '%s'", tenant_id)
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Service temporarily unavailable.",
+            error_code="RATE_LIMITER_UNAVAILABLE",
         ) from exc
 
     answer_cache = request.app.state.answer_cache
@@ -343,22 +415,28 @@ async def upload_document(
     try:
         vector_store = VectorStoreService(tenant_id=tenant_id)
     except ValueError as exc:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid tenant context.",
+            error_code="INVALID_TENANT_CONTEXT",
         ) from exc
 
     await get_file_validator().validate(file)
     try:
         content = await file.read()
     except Exception as exc:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Could not read uploaded file.",
+            error_code="UPLOAD_READ_FAILED",
         ) from exc
 
     document_id = str(uuid.uuid4())
     filename = file.filename or f"{document_id}.bin"
+    content_type = file.content_type or "application/octet-stream"
+    await _validate_extractable_content(
+        vector_store, content, content_type, filename, tenant_id
+    )
     try:
         record = await repository.create(
             document_id,
@@ -367,14 +445,15 @@ async def upload_document(
             title=filename,
             content_hash=hashlib.sha256(content).hexdigest(),
             source_type="upload",
-            content_type=file.content_type or "application/octet-stream",
+            content_type=content_type,
             content=content,
         )
     except DocumentRegistryError as exc:
         logger.error("Could not register upload for tenant '%s'", tenant_id)
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Document registry is temporarily unavailable.",
+            error_code="DOCUMENT_REGISTRY_UNAVAILABLE",
         ) from exc
 
     await answer_cache.invalidate(tenant_id)
@@ -403,14 +482,16 @@ async def get_document_status(
             tenant_id, document_id, include_content=False
         )
     except DocumentRegistryError as exc:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Document registry is temporarily unavailable.",
+            error_code="DOCUMENT_REGISTRY_UNAVAILABLE",
         ) from exc
     if record is None:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No document found with ID '{document_id}'.",
+            error_code="DOCUMENT_NOT_FOUND",
         )
     return _to_summary(record)
 
@@ -426,9 +507,10 @@ async def retry_document(
     try:
         vector_store = VectorStoreService(tenant_id=tenant_id)
     except ValueError as exc:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid tenant context.",
+            error_code="INVALID_TENANT_CONTEXT",
         ) from exc
 
     try:
@@ -436,28 +518,32 @@ async def retry_document(
             tenant_id, document_id, include_content=False
         )
         if record is None:
-            raise HTTPException(
+            raise APIError(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"No document found with ID '{document_id}'.",
+                error_code="DOCUMENT_NOT_FOUND",
             )
         if record.status != DocumentStatus.FAILED:
-            raise HTTPException(
+            raise APIError(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Only failed documents can be retried.",
+                error_code="DOCUMENT_NOT_RETRYABLE",
             )
         reset = await repository.reset_failed_to_pending(tenant_id, document_id)
         if not reset:
-            raise HTTPException(
+            raise APIError(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Document status changed before retry could be scheduled.",
+                error_code="DOCUMENT_NOT_RETRYABLE",
             )
         updated = await repository.get(
             tenant_id, document_id, include_content=False
         )
     except DocumentRegistryError as exc:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Document registry is temporarily unavailable.",
+            error_code="DOCUMENT_REGISTRY_UNAVAILABLE",
         ) from exc
 
     await worker.enqueue(tenant_id, document_id, vector_store=vector_store)
@@ -485,9 +571,10 @@ async def delete_document(
         await rate_limiter.check_rate_limit(tenant_id, "documents:delete", 30, 60)
     except RateLimiterError as exc:
         logger.error("Rate limiter failure: %s", exc)
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Service temporarily unavailable.",
+            error_code="RATE_LIMITER_UNAVAILABLE",
         ) from exc
 
     answer_cache = request.app.state.answer_cache
@@ -495,8 +582,10 @@ async def delete_document(
     try:
         vector_store = VectorStoreService(tenant_id=tenant_id)
     except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        raise APIError(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid tenant context.",
+            error_code="INVALID_TENANT_CONTEXT",
         ) from exc
 
     try:
@@ -504,9 +593,10 @@ async def delete_document(
             tenant_id, document_id, include_content=False
         )
     except DocumentRegistryError as exc:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Document registry is temporarily unavailable.",
+            error_code="DOCUMENT_REGISTRY_UNAVAILABLE",
         ) from exc
 
     try:
@@ -520,15 +610,17 @@ async def delete_document(
             tenant_id,
             exc_info=True,
         )
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        raise APIError(
+            status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Failed to resolve document chunks for deletion.",
+            error_code="VECTOR_STORE_UNAVAILABLE",
         ) from exc
 
     if not chunk_ids and record is None:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No document found with ID '{document_id}'.",
+            error_code="DOCUMENT_NOT_FOUND",
         )
 
     if chunk_ids:
@@ -544,9 +636,10 @@ async def delete_document(
             # A partially completed delete must not leave cached answers that
             # quote the removed chunks.
             await answer_cache.invalidate(tenant_id)
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            raise APIError(
+                status_code=status.HTTP_502_BAD_GATEWAY,
                 detail="Failed to delete document from the knowledge base.",
+                error_code="VECTOR_STORE_UNAVAILABLE",
             ) from exc
 
     if record is not None:
@@ -554,9 +647,10 @@ async def delete_document(
             await repository.delete(tenant_id, document_id)
         except DocumentRegistryError as exc:
             await answer_cache.invalidate(tenant_id)
-            raise HTTPException(
+            raise APIError(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Failed to remove document from the registry.",
+                error_code="DOCUMENT_REGISTRY_UNAVAILABLE",
             ) from exc
 
     await answer_cache.invalidate(tenant_id)

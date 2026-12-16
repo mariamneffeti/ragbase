@@ -41,6 +41,10 @@ class ReconciliationError(Exception):
     pass
 
 
+class ReconciliationUnavailableError(ReconciliationError):
+    """Raised when the vector index cannot be read during reconciliation."""
+
+
 class RegistryReconciliationResult(ReconciliationResult, total=False):
     interrupted_documents_failed: list[str]
 
@@ -154,7 +158,7 @@ class VectorReconciliationService:
                 self.tenant_id,
                 exc,
             )
-            raise ReconciliationError(
+            raise ReconciliationUnavailableError(
                 "Aborting reconciliation: index metadata unreachable."
             ) from exc
         return indexed

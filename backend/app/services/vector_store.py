@@ -83,8 +83,30 @@ def _inference_embed(texts: list[str], input_type: str) -> list[list[float]]:
             )
 
         response.raise_for_status()
-        result = response.json()
-        all_embeddings.extend(item["values"] for item in result["data"])
+        try:
+            result = response.json()
+        except ValueError as exc:
+            raise VectorStoreError(
+                "Embedding provider returned an invalid JSON response."
+            ) from exc
+        if not isinstance(result, dict):
+            raise VectorStoreError(
+                "Embedding provider returned an unexpected response payload."
+            )
+        data = result.get("data")
+        if not isinstance(data, list) or len(data) != len(batch):
+            raise VectorStoreError(
+                "Embedding provider returned an unexpected number of embeddings."
+            )
+        batch_embeddings: list[list[float]] = []
+        for item in data:
+            values = item.get("values") if isinstance(item, dict) else None
+            if not isinstance(values, list) or not values:
+                raise VectorStoreError(
+                    "Embedding provider returned an empty or malformed embedding."
+                )
+            batch_embeddings.append(values)
+        all_embeddings.extend(batch_embeddings)
 
     return all_embeddings
 
@@ -128,18 +150,27 @@ class VectorStoreService:
         if not text or not text.strip():
             raise ValueError("embed_query requires a non-empty text input.")
         try:
-            return _inference_embed([text], "query")[0]
+            embeddings = _inference_embed([text], "query")
+        except VectorStoreError:
+            raise
         except requests.RequestException as exc:
             logger.error("Query embed error for tenant '%s': %s", self.tenant_id, exc)
             raise VectorStoreError(
                 f"Embedding generation failed for tenant '{self.tenant_id}': {exc}"
             ) from exc
+        if len(embeddings) != 1 or not embeddings[0]:
+            raise VectorStoreError(
+                "Embedding provider returned an unexpected query embedding."
+            )
+        return embeddings[0]
 
     def embed_passages(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             raise ValueError("embed_passages requires a non-empty list of texts.")
         try:
-            return _inference_embed(texts, "passage")
+            embeddings = _inference_embed(texts, "passage")
+        except VectorStoreError:
+            raise
         except requests.RequestException as exc:
             logger.error(
                 "Passage embed error for tenant '%s': %s", self.tenant_id, exc
@@ -147,6 +178,11 @@ class VectorStoreService:
             raise VectorStoreError(
                 f"Passage embedding generation failed for tenant '{self.tenant_id}': {exc}"
             ) from exc
+        if len(embeddings) != len(texts):
+            raise VectorStoreError(
+                "Embedding provider returned an unexpected number of passage embeddings."
+            )
+        return embeddings
 
     # ── Upsert ────────────────────────────────────────────────────────
 
@@ -184,6 +220,10 @@ class VectorStoreService:
             return
 
         embeddings = await self.embed_passages_async(chunks)
+        if len(embeddings) != len(chunks):
+            raise VectorStoreError(
+                "Embedding provider returned an unexpected number of embeddings."
+            )
 
         vectors: list[Vector] = [
             Vector(
@@ -365,9 +405,21 @@ class VectorStoreService:
                 next_token = resp.pagination.next if resp.pagination else None
                 return ids, next_token
 
-            raw_ids, next_token = await anyio.to_thread.run_sync(
-                functools.partial(_fetch_page, pagination_token)
-            )
+            try:
+                raw_ids, next_token = await anyio.to_thread.run_sync(
+                    functools.partial(_fetch_page, pagination_token)
+                )
+            except VectorStoreError:
+                raise
+            except Exception as exc:
+                logger.error(
+                    "Failed to list document pages for tenant '%s': %s",
+                    self.tenant_id,
+                    exc,
+                )
+                raise VectorStoreError(
+                    f"Failed to list document IDs for tenant '{self.tenant_id}': {exc}"
+                ) from exc
 
             page: list[str] = []
             for vid in raw_ids:

@@ -82,7 +82,7 @@ class RateLimiterService:
                 keys=[redis_key],
                 args=[now_ms, clear_before, max_requests, window_seconds, request_id],
             )
-        except aioredis.RedisError as exc:
+        except Exception as exc:
             logger.error(
                 "Redis fault during rate-limit check for tenant '%s' on '%s'",
                 tenant_id,

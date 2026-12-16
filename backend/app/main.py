@@ -3,14 +3,17 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Header, Request, status
+from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 import redis.asyncio as aioredis
 
 from app.api.v1 import chat, documents
 from app.core.config import settings
+from app.core.errors import APIError
 from app.core.request_limits import RequestBodyLimitMiddleware
 from app.repositories.documents import DocumentRepository
 from app.services.cache import AnswerCache, SingleFlight
@@ -119,6 +122,61 @@ app.add_middleware(
 def _tenant_from(request: Request) -> str:
     return request.headers.get("X-Tenant-ID", "unknown")
 
+
+@app.exception_handler(APIError)
+async def api_error_handler(request: Request, exc: APIError) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail, "error_code": exc.error_code},
+        headers=exc.headers,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={
+            "detail": jsonable_encoder(exc.errors()),
+            "error_code": "VALIDATION_ERROR",
+        },
+    )
+
+
+_HTTP_STATUS_ERROR_CODES: dict[int, str] = {
+    400: "BAD_REQUEST",
+    401: "UNAUTHORIZED",
+    403: "FORBIDDEN",
+    404: "NOT_FOUND",
+    405: "METHOD_NOT_ALLOWED",
+    409: "CONFLICT",
+    413: "REQUEST_TOO_LARGE",
+    422: "VALIDATION_ERROR",
+    429: "RATE_LIMIT_EXCEEDED",
+    500: "INTERNAL_ERROR",
+    502: "BAD_GATEWAY",
+    503: "SERVICE_UNAVAILABLE",
+}
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(
+    request: Request, exc: StarletteHTTPException
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "detail": jsonable_encoder(exc.detail),
+            "error_code": _HTTP_STATUS_ERROR_CODES.get(
+                exc.status_code, "HTTP_ERROR"
+            ),
+        },
+        headers=getattr(exc, "headers", None),
+    )
+
+
 @app.exception_handler(FileValidationError)
 async def file_validation_exception_handler(
     request: Request, exc: FileValidationError
@@ -148,7 +206,8 @@ async def vector_store_exception_handler(
     return JSONResponse(
         status_code=status.HTTP_502_BAD_GATEWAY,
         content={
-            "detail": "A data storage or retrieval operation failed. Please try again later."
+            "detail": "A data storage or retrieval operation failed. Please try again later.",
+            "error_code": "VECTOR_STORE_UNAVAILABLE",
         },
     )
 
@@ -165,7 +224,8 @@ async def llm_service_exception_handler(
     return JSONResponse(
         status_code=status.HTTP_502_BAD_GATEWAY,
         content={
-            "detail": "The inference provider failed to generate a response. Please try again later."
+            "detail": "The inference provider failed to generate a response. Please try again later.",
+            "error_code": "LLM_UNAVAILABLE",
         },
     )
 
@@ -184,7 +244,10 @@ async def rate_limit_exceeded_handler(
     return JSONResponse(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         headers=headers,
-        content={"detail": "Too many requests. Please back off and retry shortly."},
+        content={
+            "detail": "Too many requests. Please back off and retry shortly.",
+            "error_code": "RATE_LIMIT_EXCEEDED",
+        },
     )
 
 
@@ -198,9 +261,10 @@ async def rate_limiter_internal_handler(
         exc_info=True,
     )
     return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         content={
-            "detail": "An internal infrastructure error occurred. Please try again later."
+            "detail": "Request throttling is temporarily unavailable. Please try again later.",
+            "error_code": "RATE_LIMITER_UNAVAILABLE",
         },
     )
 
@@ -209,9 +273,6 @@ async def rate_limiter_internal_handler(
 async def unhandled_exception_handler(
     request: Request, exc: Exception
 ) -> JSONResponse:
-    if isinstance(exc, RequestValidationError):
-        raise exc
-
     logger.error(
         "Unhandled exception | tenant=%s method=%s path=%s",
         _tenant_from(request), request.method, request.url.path,
@@ -219,7 +280,10 @@ async def unhandled_exception_handler(
     )
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": "An unexpected internal error occurred."},
+        content={
+            "detail": "An unexpected internal error occurred.",
+            "error_code": "INTERNAL_ERROR",
+        },
     )
 
 app.include_router(documents.router, prefix="/api/v1")

@@ -3,10 +3,11 @@ from __future__ import annotations
 import logging
 
 import jwt
-from fastapi import Depends, HTTPException, Security, status
+from fastapi import Depends, Security, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.core.config import settings
+from app.core.errors import APIError
 
 logger = logging.getLogger(__name__)
 
@@ -33,10 +34,53 @@ _JWKS_URL = f"{_SUPABASE_URL}/auth/v1/.well-known/jwks.json"
 _EXPECTED_ISSUER = f"{_SUPABASE_URL}/auth/v1"
 _JWT_LEEWAY_SECONDS = 10
 _ALLOWED_ALGORITHMS = ["ES256", "RS256"]
+_MAX_SUBJECT_LENGTH = 255
+_MAX_TENANT_ID_LENGTH = 128
 
 _jwks_client = jwt.PyJWKClient(_JWKS_URL, cache_keys=True, lifespan=3600)
 
 security = HTTPBearer(auto_error=False)
+
+
+def _extract_identity(payload: dict) -> dict:
+    """Validate identity claims and derive a bounded tenant identifier."""
+    user_id = payload.get("sub")
+    if not isinstance(user_id, str):
+        raise jwt.InvalidTokenError(
+            "Token payload is missing a string identity subject (sub)."
+        )
+    user_id = user_id.strip()
+    if not user_id or len(user_id) > _MAX_SUBJECT_LENGTH:
+        raise jwt.InvalidTokenError(
+            "Token payload subject (sub) is empty or exceeds the length limit."
+        )
+
+    app_metadata = payload.get("app_metadata")
+    if app_metadata is None:
+        app_metadata = {}
+    if not isinstance(app_metadata, dict):
+        raise jwt.InvalidTokenError("Token payload app_metadata must be an object.")
+
+    raw_tenant_id = app_metadata.get("tenant_id")
+    if raw_tenant_id is None or raw_tenant_id == "":
+        raw_tenant_id = user_id
+    if not isinstance(raw_tenant_id, str):
+        raise jwt.InvalidTokenError("Token payload tenant_id must be a string.")
+    tenant_id = raw_tenant_id.strip()
+    if not tenant_id or len(tenant_id) > _MAX_TENANT_ID_LENGTH:
+        raise jwt.InvalidTokenError(
+            "Token payload tenant_id is empty or exceeds the length limit."
+        )
+
+    email = payload.get("email")
+    supabase_role = payload.get("role")
+    return {
+        "sub": user_id,
+        "tenant_id": tenant_id,
+        "email": email if isinstance(email, str) else None,
+        "supabase_role": supabase_role if isinstance(supabase_role, str) else None,
+    }
+
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Security(security),
@@ -49,9 +93,10 @@ def get_current_user(
         }
 
     if credentials is None:
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication credentials.",
+            error_code="AUTHENTICATION_REQUIRED",
         )
 
     token = credentials.credentials
@@ -79,49 +124,50 @@ def get_current_user(
             leeway=_JWT_LEEWAY_SECONDS,
         )
 
-        user_id = payload.get("sub")
-        if not user_id:
-            raise jwt.InvalidTokenError("Token payload missing identity subject (sub).")
-
-        app_metadata = payload.get("app_metadata") or {}
-        tenant_id = app_metadata.get("tenant_id") or str(user_id)
-
-        return {
-            "sub": str(user_id),
-            "tenant_id": tenant_id,
-            "email": payload.get("email"),
-            "supabase_role": payload.get("role"),
-        }
+        return _extract_identity(payload)
 
     except jwt.PyJWKClientConnectionError as exc:
         logger.warning("JWKS endpoint unreachable: %s", exc)
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication gateway temporarily unreachable.",
+            error_code="AUTH_GATEWAY_UNAVAILABLE",
         ) from exc
 
     except jwt.ExpiredSignatureError:
         logger.info("Rejected expired token.")
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication credentials.",
+            error_code="INVALID_AUTH_CREDENTIALS",
         )
 
     except jwt.InvalidTokenError as exc:
         logger.warning("Rejected invalid token: %s", type(exc).__name__)
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication credentials.",
+            error_code="INVALID_AUTH_CREDENTIALS",
         ) from exc
 
 
 def require_tenant_id(
     current_user: dict = Depends(get_current_user),
 ) -> str:
-    tenant_id = current_user.get("tenant_id", "").strip()
-    if not tenant_id:
-        raise HTTPException(
+    raw_tenant_id = (
+        current_user.get("tenant_id") if isinstance(current_user, dict) else None
+    )
+    if not isinstance(raw_tenant_id, str):
+        raise APIError(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication credentials.",
+            error_code="INVALID_TENANT_CLAIM",
+        )
+    tenant_id = raw_tenant_id.strip()
+    if not tenant_id or len(tenant_id) > _MAX_TENANT_ID_LENGTH:
+        raise APIError(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials.",
+            error_code="INVALID_TENANT_CLAIM",
         )
     return tenant_id

@@ -3,10 +3,11 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Request, status
+from pydantic import BaseModel, Field, field_validator
 
 from app.api.dependencies.auth import get_current_user, require_tenant_id
+from app.core.errors import APIError
 from app.services.cache import AnswerCache
 from app.services.llm import LLMService, LLMServiceError, is_fallback_answer
 from app.services.vector_store import VectorStoreService, VectorStoreError
@@ -24,6 +25,13 @@ router = APIRouter(
 class ChatQueryRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000, description="The user prompt text.")
 
+    @field_validator("message", mode="before")
+    @classmethod
+    def strip_message(cls, value: str) -> str:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
 
 class ChatQueryResponse(BaseModel):
     answer: str = Field(..., description="The context-synthesized response from the LLM.")
@@ -39,22 +47,31 @@ async def _generate_answer(request: Request, tenant_id: str, message: str) -> st
             tenant_id,
             exc_info=True,
         )
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid tenant context.",
+            error_code="INVALID_TENANT_CONTEXT",
         ) from exc
 
     try:
         query_vector = await asyncio.to_thread(vector_store.embed_query, message)
+    except ValueError as exc:
+        logger.warning("Rejected empty query for tenant '%s'", tenant_id)
+        raise APIError(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The message must contain non-whitespace text.",
+            error_code="INVALID_QUERY",
+        ) from exc
     except VectorStoreError as exc:
         logger.error(
             "Embedding generation failed for tenant '%s'",
             tenant_id,
             exc_info=True,
         )
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Upstream embedding service failure. Please retry shortly.",
+            error_code="EMBEDDING_FAILED",
         ) from exc
 
     try:
@@ -63,15 +80,25 @@ async def _generate_answer(request: Request, tenant_id: str, message: str) -> st
             query_vector=query_vector,
             top_k=_CONTEXT_TOP_K,
         )
+    except ValueError as exc:
+        logger.warning(
+            "Invalid vector query for tenant '%s': %s", tenant_id, exc
+        )
+        raise APIError(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The query could not be processed.",
+            error_code="INVALID_QUERY",
+        ) from exc
     except VectorStoreError as exc:
         logger.error(
             "Vector store query failed for tenant '%s'",
             tenant_id,
             exc_info=True,
         )
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal search query could not be completed.",
+        raise APIError(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Vector search service temporarily unavailable.",
+            error_code="VECTOR_QUERY_FAILED",
         ) from exc
 
     llm_service: LLMService = request.app.state.llm_service
@@ -86,9 +113,10 @@ async def _generate_answer(request: Request, tenant_id: str, message: str) -> st
             tenant_id,
             exc_info=True,
         )
-        raise HTTPException(
+        raise APIError(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Response generation service temporarily unavailable.",
+            error_code="LLM_UNAVAILABLE",
         ) from exc
 
 

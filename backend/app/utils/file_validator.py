@@ -51,6 +51,7 @@ MAGIC_READ_BYTES = 8
 TEXT_MIME_PREFIX = "text/"
 
 TEXT_SAFETY_READ_BYTES = 512
+MAX_FILENAME_LENGTH = 255
 
 
 class _Seekable(Protocol):
@@ -129,6 +130,18 @@ class FileValidator:
     def _validate_filename(self, file: UploadFile) -> None:
         if not file.filename or not file.filename.strip():
             raise FileValidationError("Uploaded file is missing a valid filename.")
+        if len(file.filename) > MAX_FILENAME_LENGTH:
+            raise FileValidationError(
+                message=(
+                    f"Filename is too long (maximum {MAX_FILENAME_LENGTH} characters)."
+                ),
+                details={"max_length": MAX_FILENAME_LENGTH},
+            )
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in file.filename):
+            raise FileValidationError(
+                message="Filename contains control characters.",
+                details={"filename": file.filename},
+            )
 
     def _validate_extension(self, file: UploadFile) -> None:
         _, ext = os.path.splitext(file.filename.lower())  # type: ignore[arg-type]

@@ -57,7 +57,9 @@ class RequestBodyLimitMiddleware:
 
     @staticmethod
     async def _send_too_large(send) -> None:
-        body = json.dumps({"detail": "Request body is too large."}).encode("utf-8")
+        body = json.dumps(
+            {"detail": "Request body is too large.", "error_code": "REQUEST_TOO_LARGE"}
+        ).encode("utf-8")
         await send(
             {
                 "type": "http.response.start",
