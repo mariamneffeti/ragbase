@@ -1,0 +1,2688 @@
+{
+  "schema_version": 1,
+  "metadata": {
+    "generated_at_utc": "2026-12-16T15:33:49.382177+00:00",
+    "dataset_version": "v1",
+    "dataset_file": "eval/dataset.jsonl",
+    "dataset_sha256": "693fc05d4cefe663f87350970823be1790b14ed3df2f0b08696ac87808ce3d57",
+    "corpus_file": "eval/corpus.jsonl",
+    "corpus_sha256": "abacd119303110857d48b5844d7622e9fbb52d2fc66876b8e625e4607b621ff3",
+    "question_count": 24,
+    "corpus_document_count": 30,
+    "tenant": "eval-tenant",
+    "git_commit": "183a93c5ec9dac5dc95e18b47be5ee4f70206dd0",
+    "git_dirty": true,
+    "embedding_model": "multilingual-e5-large",
+    "llm_model": "openai/gpt-oss-20b",
+    "llm_prompt_version": "b0d600d305f3",
+    "judge_model": "openai/gpt-oss-120b",
+    "judge_prompt_version": "4bae14e45b23",
+    "top_k_retrieval": 10,
+    "top_k_generation": 5,
+    "input_price_per_million": 0.17,
+    "output_price_per_million": 0.36,
+    "judge_input_price_per_million": 0.33,
+    "judge_output_price_per_million": 0.71,
+    "run_status": "complete",
+    "baseline_file": null
+  },
+  "summary": {
+    "retrieval": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "mrr_at_10": 1.0,
+      "ndcg_at_10": 1.0,
+      "context_precision_at_5": 0.21111111111111114
+    },
+    "generation": {
+      "faithfulness": 1.0,
+      "answer_relevance": 1.0,
+      "refusal_accuracy": 1.0,
+      "answerable_answer_rate": 1.0,
+      "unanswerable_refusal_rate": 1.0
+    },
+    "latency_ms": {
+      "embed_p50": 1018.5428000113461,
+      "embed_p95": 1251.7550700082209,
+      "vector_query_p50": 207.45674998033792,
+      "vector_query_p95": 229.58774002909195,
+      "generation_p50": 6410.599299997557,
+      "generation_p95": 6633.388260001084,
+      "end_to_end_p50": 7486.567499989178,
+      "end_to_end_p95": 8002.766285004327,
+      "judge_p50": 821.7813499795739,
+      "judge_p95": 1180.1561399915954
+    },
+    "tokens": {
+      "prompt": 17515,
+      "completion": 3100,
+      "total": 20615
+    },
+    "judge_tokens": {
+      "prompt": 16930,
+      "completion": 4615,
+      "total": 21545
+    },
+    "cost_usd": {
+      "generation": 0.0040935500000000005,
+      "judge": 0.00886355,
+      "total": 0.0129571
+    },
+    "counts": {
+      "total_questions": 24,
+      "answerable": 18,
+      "unanswerable": 6,
+      "answered": 18,
+      "refused": 6,
+      "judged_answers": 18,
+      "judge_errors": 0
+    }
+  },
+  "results": [
+    {
+      "id": "q001",
+      "question": "What is the minimum password length required by the password policy?",
+      "reference_answer": "Passwords must be at least fourteen characters long.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "policy"
+      ],
+      "relevant_chunk_ids": [
+        "doc-password-policy#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-password-policy#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-onboarding#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-code-review#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-offboarding#chunk_0",
+          "doc-api-rate-limits#chunk_0",
+          "doc-support-sla#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-password-policy#chunk_0",
+            "score": 0.836475909
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.802074194
+          },
+          {
+            "id": "doc-onboarding#chunk_0",
+            "score": 0.787969947
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.785296142
+          },
+          {
+            "id": "doc-code-review#chunk_0",
+            "score": 0.784929931
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.784483373
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.78338176
+          },
+          {
+            "id": "doc-offboarding#chunk_0",
+            "score": 0.783233821
+          },
+          {
+            "id": "doc-api-rate-limits#chunk_0",
+            "score": 0.783206522
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.779788435
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "The policy requires passwords to be at least **14 characters** long.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly states the minimum password length as 14 characters, which is directly supported by the retrieved context and fully addresses the question.",
+          "prompt_tokens": 853,
+          "completion_tokens": 200,
+          "latency_ms": 679.765300010331,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1096.7292999848723,
+        "vector_query": 209.96730000479147,
+        "generation": 985.4743999894708,
+        "end_to_end": 2292.3424000036903,
+        "judge": 679.765300010331
+      },
+      "tokens": {
+        "prompt": 712,
+        "completion": 74,
+        "total": 786
+      },
+      "cost_usd": {
+        "generation": 0.00014768,
+        "judge": 0.00042349,
+        "total": 0.00057117
+      }
+    },
+    {
+      "id": "q002",
+      "question": "What authentication method must engineers with production administrator rights use?",
+      "reference_answer": "They must use a FIDO2 hardware security key.",
+      "answerable": true,
+      "tags": [
+        "exact-term",
+        "policy"
+      ],
+      "relevant_chunk_ids": [
+        "doc-mfa#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-mfa#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-oncall#chunk_0",
+          "doc-password-policy#chunk_0",
+          "doc-encryption#chunk_0",
+          "doc-offboarding#chunk_0",
+          "doc-data-classification#chunk_0",
+          "doc-onboarding#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.843415856
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.80048877
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.794710398
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.794308543
+          },
+          {
+            "id": "doc-oncall#chunk_0",
+            "score": 0.785693526
+          },
+          {
+            "id": "doc-password-policy#chunk_0",
+            "score": 0.779696763
+          },
+          {
+            "id": "doc-encryption#chunk_0",
+            "score": 0.778398156
+          },
+          {
+            "id": "doc-offboarding#chunk_0",
+            "score": 0.77589047
+          },
+          {
+            "id": "doc-data-classification#chunk_0",
+            "score": 0.770911157
+          },
+          {
+            "id": "doc-onboarding#chunk_0",
+            "score": 0.766717076
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "Engineers with production administrator rights must use a **hardware security key** for authentication.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly states that engineers with production administrator rights must use a hardware security key, which is directly supported by the retrieved context and fully addresses the question.",
+          "prompt_tokens": 865,
+          "completion_tokens": 190,
+          "latency_ms": 1030.7277999818325,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1157.0091999601573,
+        "vector_query": 206.99799997964874,
+        "generation": 703.1211999710649,
+        "end_to_end": 2067.1691999887116,
+        "judge": 1030.7277999818325
+      },
+      "tokens": {
+        "prompt": 721,
+        "completion": 76,
+        "total": 797
+      },
+      "cost_usd": {
+        "generation": 0.00014993,
+        "judge": 0.00042035,
+        "total": 0.00057028
+      }
+    },
+    {
+      "id": "q003",
+      "question": "How long are production database snapshots retained, and how often is a restore test performed?",
+      "reference_answer": "Snapshots are kept for thirty-five days, and a restore test is performed every quarter.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "multi-part"
+      ],
+      "relevant_chunk_ids": [
+        "doc-backups#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-backups#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-data-retention#chunk_0",
+          "doc-encryption#chunk_0",
+          "doc-code-review#chunk_0",
+          "doc-support-sla#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-vendor-security#chunk_0",
+          "doc-status-page#chunk_0",
+          "doc-access-requests#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.899840236
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.834466219
+          },
+          {
+            "id": "doc-data-retention#chunk_0",
+            "score": 0.80888015
+          },
+          {
+            "id": "doc-encryption#chunk_0",
+            "score": 0.807569623
+          },
+          {
+            "id": "doc-code-review#chunk_0",
+            "score": 0.805324256
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.804952502
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.804837644
+          },
+          {
+            "id": "doc-vendor-security#chunk_0",
+            "score": 0.800746441
+          },
+          {
+            "id": "doc-status-page#chunk_0",
+            "score": 0.799345076
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.79836154
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "Production database snapshots are retained for **35 days**, and a restore test is performed **once per quarter**.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly states that snapshots are retained for 35 days and that a restore test is performed quarterly, both directly supported by the retrieved context. No unsupported or missing information.",
+          "prompt_tokens": 893,
+          "completion_tokens": 241,
+          "latency_ms": 815.2040999848396,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 933.0846999655478,
+        "vector_query": 212.1960999793373,
+        "generation": 325.1115999883041,
+        "end_to_end": 1470.4297999851406,
+        "judge": 815.2040999848396
+      },
+      "tokens": {
+        "prompt": 744,
+        "completion": 97,
+        "total": 841
+      },
+      "cost_usd": {
+        "generation": 0.0001614,
+        "judge": 0.00046579999999999994,
+        "total": 0.0006272
+      }
+    },
+    {
+      "id": "q004",
+      "question": "During a SEV1 incident, how quickly must an initial status update be published and when is an executive notified?",
+      "reference_answer": "The initial status page update is published within fifteen minutes, and an executive is notified within fifteen minutes for a SEV1 incident.",
+      "answerable": true,
+      "tags": [
+        "multi-doc",
+        "numeric"
+      ],
+      "relevant_chunk_ids": [
+        "doc-incident-comms#chunk_0",
+        "doc-incident-severity#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-incident-comms#chunk_0",
+          "doc-incident-severity#chunk_0",
+          "doc-status-page#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-support-sla#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-oncall#chunk_0",
+          "doc-vendor-security#chunk_0",
+          "doc-code-review#chunk_0",
+          "doc-sdk-versions#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-incident-comms#chunk_0",
+            "score": 0.88937223
+          },
+          {
+            "id": "doc-incident-severity#chunk_0",
+            "score": 0.836793
+          },
+          {
+            "id": "doc-status-page#chunk_0",
+            "score": 0.800969899
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.797091424
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.793110669
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.788283944
+          },
+          {
+            "id": "doc-oncall#chunk_0",
+            "score": 0.784494162
+          },
+          {
+            "id": "doc-vendor-security#chunk_0",
+            "score": 0.774740398
+          },
+          {
+            "id": "doc-code-review#chunk_0",
+            "score": 0.768718719
+          },
+          {
+            "id": "doc-sdk-versions#chunk_0",
+            "score": 0.765446246
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.4
+      },
+      "generation": {
+        "answer": "During a SEV1 incident, the communications lead must publish the initial status page update **within 15 minutes**.  \nAn executive is also notified **within 15 minutes** of the incident being identified.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly states that the initial status update must be published within 15 minutes and the executive is notified within 15 minutes, matching the retrieved context.",
+          "prompt_tokens": 906,
+          "completion_tokens": 250,
+          "latency_ms": 1036.4457999821752,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1157.6581000117585,
+        "vector_query": 207.0875999634154,
+        "generation": 325.6060000276193,
+        "end_to_end": 1690.377399965655,
+        "judge": 1036.4457999821752
+      },
+      "tokens": {
+        "prompt": 735,
+        "completion": 169,
+        "total": 904
+      },
+      "cost_usd": {
+        "generation": 0.00018579,
+        "judge": 0.00047648,
+        "total": 0.00066227
+      }
+    },
+    {
+      "id": "q005",
+      "question": "What are the on-call acknowledgement and escalation time limits?",
+      "reference_answer": "The primary must acknowledge pages within ten minutes, then the alert escalates to the secondary, and after twenty minutes to the engineering manager.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "on-call"
+      ],
+      "relevant_chunk_ids": [
+        "doc-oncall#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-oncall#chunk_0",
+          "doc-support-sla#chunk_0",
+          "doc-meeting-rooms#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-api-rate-limits#chunk_0",
+          "doc-incident-comms#chunk_0",
+          "doc-offboarding#chunk_0",
+          "doc-sdk-versions#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-oncall#chunk_0",
+            "score": 0.843111694
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.829356849
+          },
+          {
+            "id": "doc-meeting-rooms#chunk_0",
+            "score": 0.818626821
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.814380586
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.798778832
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.798487246
+          },
+          {
+            "id": "doc-api-rate-limits#chunk_0",
+            "score": 0.793456256
+          },
+          {
+            "id": "doc-incident-comms#chunk_0",
+            "score": 0.791665733
+          },
+          {
+            "id": "doc-offboarding#chunk_0",
+            "score": 0.784413576
+          },
+          {
+            "id": "doc-sdk-versions#chunk_0",
+            "score": 0.781608403
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "- **Acknowledgement:** Primary on‑call engineer must acknowledge a page within **10 minutes**.  \n- **Escalation:**  \n  - If not acknowledged in 10 minutes, the alert escalates to the **secondary on‑call engineer**.  \n  - If still unacknowledged after **20 minutes**, it escalates to the **engineering manager**.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly states the acknowledgement limit of 10 minutes and the escalation sequence (to secondary after 10 minutes and to engineering manager after 20 minutes), which matches the retrieved context. No unsupported or contradictory information is present, and the response fully addresses the question.",
+          "prompt_tokens": 919,
+          "completion_tokens": 334,
+          "latency_ms": 1129.4889999553561,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1138.5736999800429,
+        "vector_query": 212.1964999823831,
+        "generation": 804.5220000203699,
+        "end_to_end": 2155.3267000126652,
+        "judge": 1129.4889999553561
+      },
+      "tokens": {
+        "prompt": 716,
+        "completion": 259,
+        "total": 975
+      },
+      "cost_usd": {
+        "generation": 0.00021496000000000002,
+        "judge": 0.0005404100000000001,
+        "total": 0.0007553700000000001
+      }
+    },
+    {
+      "id": "q006",
+      "question": "What is the first response target for a P2 support ticket?",
+      "reference_answer": "P2 first response is due within four business hours.",
+      "answerable": true,
+      "tags": [
+        "exact-term",
+        "numeric"
+      ],
+      "relevant_chunk_ids": [
+        "doc-support-sla#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-support-sla#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-incident-comms#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-onboarding#chunk_0",
+          "doc-incident-severity#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-code-review#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-status-page#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.875950933
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.798705161
+          },
+          {
+            "id": "doc-incident-comms#chunk_0",
+            "score": 0.792725563
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.787952542
+          },
+          {
+            "id": "doc-onboarding#chunk_0",
+            "score": 0.780339539
+          },
+          {
+            "id": "doc-incident-severity#chunk_0",
+            "score": 0.773773253
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.773160577
+          },
+          {
+            "id": "doc-code-review#chunk_0",
+            "score": 0.77253747
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.771307945
+          },
+          {
+            "id": "doc-status-page#chunk_0",
+            "score": 0.770506442
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "The first response target for a P2 support ticket is **within four business hours**.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly states that the first response target for a P2 support ticket is within four business hours, which is directly supported by the retrieved context and fully addresses the question.",
+          "prompt_tokens": 906,
+          "completion_tokens": 201,
+          "latency_ms": 657.4418999953195,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 911.0557000385597,
+        "vector_query": 207.82589999726042,
+        "generation": 257.7020000317134,
+        "end_to_end": 1376.6262999852188,
+        "judge": 657.4418999953195
+      },
+      "tokens": {
+        "prompt": 761,
+        "completion": 80,
+        "total": 841
+      },
+      "cost_usd": {
+        "generation": 0.00015817,
+        "judge": 0.00044169,
+        "total": 0.00059986
+      }
+    },
+    {
+      "id": "q007",
+      "question": "How much does the Team subscription plan cost per month and how many seats does it include?",
+      "reference_answer": "The Team plan costs 199 US dollars per month and includes twenty-five seats.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "pricing"
+      ],
+      "relevant_chunk_ids": [
+        "doc-billing-plans#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-billing-plans#chunk_0",
+          "doc-meeting-rooms#chunk_0",
+          "doc-refunds#chunk_0",
+          "doc-travel-expense#chunk_0",
+          "doc-onboarding#chunk_0",
+          "doc-api-rate-limits#chunk_0",
+          "doc-support-sla#chunk_0",
+          "doc-status-page#chunk_0",
+          "doc-subprocessors#chunk_0",
+          "doc-incident-severity#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-billing-plans#chunk_0",
+            "score": 0.859219611
+          },
+          {
+            "id": "doc-meeting-rooms#chunk_0",
+            "score": 0.786726236
+          },
+          {
+            "id": "doc-refunds#chunk_0",
+            "score": 0.783477962
+          },
+          {
+            "id": "doc-travel-expense#chunk_0",
+            "score": 0.774892509
+          },
+          {
+            "id": "doc-onboarding#chunk_0",
+            "score": 0.769398808
+          },
+          {
+            "id": "doc-api-rate-limits#chunk_0",
+            "score": 0.761856437
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.761668
+          },
+          {
+            "id": "doc-status-page#chunk_0",
+            "score": 0.760822952
+          },
+          {
+            "id": "doc-subprocessors#chunk_0",
+            "score": 0.758964658
+          },
+          {
+            "id": "doc-incident-severity#chunk_0",
+            "score": 0.758480072
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "The Team subscription plan costs **$199 per month** and includes **25 seats**.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly states that the Team subscription costs $199 per month and includes 25 seats, which directly matches the information in the retrieved context and fully addresses the question.",
+          "prompt_tokens": 885,
+          "completion_tokens": 230,
+          "latency_ms": 1041.8752999976277,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1162.4206000124104,
+        "vector_query": 209.06949997879565,
+        "generation": 840.183500025887,
+        "end_to_end": 2211.6987999761477,
+        "judge": 1041.8752999976277
+      },
+      "tokens": {
+        "prompt": 740,
+        "completion": 92,
+        "total": 832
+      },
+      "cost_usd": {
+        "generation": 0.00015892,
+        "judge": 0.00045535000000000004,
+        "total": 0.0006142700000000001
+      }
+    },
+    {
+      "id": "q008",
+      "question": "When are invoices issued, what payment term applies, and when is a purchase order mandatory?",
+      "reference_answer": "Invoices are issued on the first day of each month, are due net thirty days, and purchase orders are mandatory for invoices over 5,000 US dollars.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "billing"
+      ],
+      "relevant_chunk_ids": [
+        "doc-invoices#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-invoices#chunk_0",
+          "doc-expense-limits#chunk_0",
+          "doc-vendor-security#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-travel-expense#chunk_0",
+          "doc-incident-comms#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-refunds#chunk_0",
+          "doc-support-sla#chunk_0",
+          "doc-code-review#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-invoices#chunk_0",
+            "score": 0.863715529
+          },
+          {
+            "id": "doc-expense-limits#chunk_0",
+            "score": 0.805205703
+          },
+          {
+            "id": "doc-vendor-security#chunk_0",
+            "score": 0.800418377
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.800272107
+          },
+          {
+            "id": "doc-travel-expense#chunk_0",
+            "score": 0.789396584
+          },
+          {
+            "id": "doc-incident-comms#chunk_0",
+            "score": 0.788010478
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.786914945
+          },
+          {
+            "id": "doc-refunds#chunk_0",
+            "score": 0.784691334
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.782818437
+          },
+          {
+            "id": "doc-code-review#chunk_0",
+            "score": 0.780174196
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "- **Invoice issuance:** First day of each month.  \n- **Payment term:** Net 30 days from the invoice date.  \n- **Purchase order requirement:** Mandatory for invoices exceeding $5,000 USD (the PO must be submitted to billing before the invoice date).",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer accurately states that invoices are issued on the first day of each month, payment terms are net 30 days, and purchase orders are mandatory for invoices over $5,000, matching the retrieved context and fully addressing the question.",
+          "prompt_tokens": 913,
+          "completion_tokens": 295,
+          "latency_ms": 1189.0973999979906,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1006.7802999983542,
+        "vector_query": 255.36359997931868,
+        "generation": 374.01630001841113,
+        "end_to_end": 1636.2098999670707,
+        "judge": 1189.0973999979906
+      },
+      "tokens": {
+        "prompt": 728,
+        "completion": 204,
+        "total": 932
+      },
+      "cost_usd": {
+        "generation": 0.0001972,
+        "judge": 0.00051074,
+        "total": 0.00070794
+      }
+    },
+    {
+      "id": "q009",
+      "question": "Within how many days can an annual subscription customer cancel for a full refund?",
+      "reference_answer": "Annual subscription customers can cancel within fourteen days of the initial purchase or renewal for a full refund.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "policy"
+      ],
+      "relevant_chunk_ids": [
+        "doc-refunds#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-refunds#chunk_0",
+          "doc-data-retention#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-offboarding#chunk_0",
+          "doc-invoices#chunk_0",
+          "doc-support-sla#chunk_0",
+          "doc-expense-limits#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-incident-comms#chunk_0",
+          "doc-travel-expense#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-refunds#chunk_0",
+            "score": 0.892161906
+          },
+          {
+            "id": "doc-data-retention#chunk_0",
+            "score": 0.823133051
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.806330442
+          },
+          {
+            "id": "doc-offboarding#chunk_0",
+            "score": 0.798258364
+          },
+          {
+            "id": "doc-invoices#chunk_0",
+            "score": 0.789755404
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.788989
+          },
+          {
+            "id": "doc-expense-limits#chunk_0",
+            "score": 0.788195848
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.786371529
+          },
+          {
+            "id": "doc-incident-comms#chunk_0",
+            "score": 0.778753102
+          },
+          {
+            "id": "doc-travel-expense#chunk_0",
+            "score": 0.778748035
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "An annual subscription customer may cancel within **14 days** of the initial purchase or renewal for a full refund.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer directly states the cancellation window (14 days) for a full refund, which matches the retrieved policy and fully addresses the question.",
+          "prompt_tokens": 858,
+          "completion_tokens": 189,
+          "latency_ms": 638.2647000136785,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1171.034700004384,
+        "vector_query": 159.25029997015372,
+        "generation": 294.00519997579977,
+        "end_to_end": 1624.3259999901056,
+        "judge": 638.2647000136785
+      },
+      "tokens": {
+        "prompt": 709,
+        "completion": 96,
+        "total": 805
+      },
+      "cost_usd": {
+        "generation": 0.00015509000000000003,
+        "judge": 0.00041733,
+        "total": 0.00057242
+      }
+    },
+    {
+      "id": "q010",
+      "question": "After a customer terminates, when is customer content deleted from production systems and from encrypted backups?",
+      "reference_answer": "Customer content is deleted from production within thirty days and from encrypted backups within thirty-five days.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "retention"
+      ],
+      "relevant_chunk_ids": [
+        "doc-data-retention#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-data-retention#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-encryption#chunk_0",
+          "doc-offboarding#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-data-classification#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-vendor-security#chunk_0",
+          "doc-onboarding#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-data-retention#chunk_0",
+            "score": 0.852582633
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.843273103
+          },
+          {
+            "id": "doc-encryption#chunk_0",
+            "score": 0.815308213
+          },
+          {
+            "id": "doc-offboarding#chunk_0",
+            "score": 0.814480126
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.800294042
+          },
+          {
+            "id": "doc-data-classification#chunk_0",
+            "score": 0.798327506
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.78960067
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.784162223
+          },
+          {
+            "id": "doc-vendor-security#chunk_0",
+            "score": 0.780201435
+          },
+          {
+            "id": "doc-onboarding#chunk_0",
+            "score": 0.779522538
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "Customer content is deleted from production systems within **30 days** of termination, and from encrypted backups within **35 days**.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer directly states the deletion timelines (30 days for production systems, 35 days for encrypted backups) which are exactly supported by the retrieved context, fully addressing the question.",
+          "prompt_tokens": 898,
+          "completion_tokens": 249,
+          "latency_ms": 1016.1132999928668,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1206.4210000098683,
+        "vector_query": 167.1280000009574,
+        "generation": 387.0512999710627,
+        "end_to_end": 1760.6245999922976,
+        "judge": 1016.1132999928668
+      },
+      "tokens": {
+        "prompt": 746,
+        "completion": 127,
+        "total": 873
+      },
+      "cost_usd": {
+        "generation": 0.00017254000000000003,
+        "judge": 0.00047313,
+        "total": 0.00064567
+      }
+    },
+    {
+      "id": "q011",
+      "question": "Which companies are listed as subprocessors for hosting, edge security, payments, and model inference?",
+      "reference_answer": "Amazon Web Services for hosting, Cloudflare for edge security, Stripe for payment processing, and Groq for model inference.",
+      "answerable": true,
+      "tags": [
+        "exact-term",
+        "multi-part"
+      ],
+      "relevant_chunk_ids": [
+        "doc-subprocessors#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-subprocessors#chunk_0",
+          "doc-dpa#chunk_0",
+          "doc-vendor-security#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-status-page#chunk_0",
+          "doc-api-rate-limits#chunk_0",
+          "doc-incident-severity#chunk_0",
+          "doc-sdk-versions#chunk_0",
+          "doc-billing-plans#chunk_0",
+          "doc-data-classification#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-subprocessors#chunk_0",
+            "score": 0.85871172
+          },
+          {
+            "id": "doc-dpa#chunk_0",
+            "score": 0.760347247
+          },
+          {
+            "id": "doc-vendor-security#chunk_0",
+            "score": 0.75569123
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.751025319
+          },
+          {
+            "id": "doc-status-page#chunk_0",
+            "score": 0.749705553
+          },
+          {
+            "id": "doc-api-rate-limits#chunk_0",
+            "score": 0.747328937
+          },
+          {
+            "id": "doc-incident-severity#chunk_0",
+            "score": 0.746646583
+          },
+          {
+            "id": "doc-sdk-versions#chunk_0",
+            "score": 0.744753242
+          },
+          {
+            "id": "doc-billing-plans#chunk_0",
+            "score": 0.742683291
+          },
+          {
+            "id": "doc-data-classification#chunk_0",
+            "score": 0.741363883
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "The subprocessors are:\n\n- **Hosting:** Amazon Web Services (AWS)  \n- **Edge security:** Cloudflare  \n- **Payments:** Stripe  \n- **Model inference:** Groq",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly lists Amazon Web Services, Cloudflare, Stripe, and Groq as the subprocessors for hosting, edge security, payments, and model inference respectively, exactly matching the information provided in the retrieved context. No unsupported or extraneous claims are present.",
+          "prompt_tokens": 883,
+          "completion_tokens": 239,
+          "latency_ms": 1340.3660000185482,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1018.6297000036575,
+        "vector_query": 205.43430000543594,
+        "generation": 6785.737900005188,
+        "end_to_end": 8009.839700011071,
+        "judge": 1340.3660000185482
+      },
+      "tokens": {
+        "prompt": 718,
+        "completion": 124,
+        "total": 842
+      },
+      "cost_usd": {
+        "generation": 0.00016669999999999999,
+        "judge": 0.00046108,
+        "total": 0.00062778
+      }
+    },
+    {
+      "id": "q012",
+      "question": "What are the per-tenant chat query and document upload rate limits, and what status code is returned when exceeded?",
+      "reference_answer": "Chat queries allow 100 requests per minute per tenant and uploads allow 20 requests per minute per tenant; exceeding a limit returns HTTP 429 with Retry-After.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "exact-term"
+      ],
+      "relevant_chunk_ids": [
+        "doc-api-rate-limits#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-api-rate-limits#chunk_0",
+          "doc-api-errors#chunk_0",
+          "doc-incident-comms#chunk_0",
+          "doc-support-sla#chunk_0",
+          "doc-status-page#chunk_0",
+          "doc-meeting-rooms#chunk_0",
+          "doc-sdk-versions#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-access-requests#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-api-rate-limits#chunk_0",
+            "score": 0.89619267
+          },
+          {
+            "id": "doc-api-errors#chunk_0",
+            "score": 0.815553844
+          },
+          {
+            "id": "doc-incident-comms#chunk_0",
+            "score": 0.803127408
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.801045299
+          },
+          {
+            "id": "doc-status-page#chunk_0",
+            "score": 0.800999165
+          },
+          {
+            "id": "doc-meeting-rooms#chunk_0",
+            "score": 0.795675516
+          },
+          {
+            "id": "doc-sdk-versions#chunk_0",
+            "score": 0.794477224
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.789900303
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.788975954
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.788715482
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "- **Chat query rate limit:** 100 requests per minute per tenant.  \n- **Document upload rate limit:** 20 requests per minute per tenant.  \n\nWhen a tenant exceeds either limit, the API responds with **HTTP 429 (Too Many Requests)**, including a `Retry-After` header.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly states the chat query limit (100 RPM), document upload limit (20 RPM), and the HTTP 429 status code with Retry-After header, all directly supported by the retrieved context, fully addressing the question.",
+          "prompt_tokens": 931,
+          "completion_tokens": 259,
+          "latency_ms": 784.441199968569,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1130.7834000326693,
+        "vector_query": 207.96639996115118,
+        "generation": 6538.703799946234,
+        "end_to_end": 7877.484700002242,
+        "judge": 784.441199968569
+      },
+      "tokens": {
+        "prompt": 742,
+        "completion": 185,
+        "total": 927
+      },
+      "cost_usd": {
+        "generation": 0.00019274,
+        "judge": 0.0004911200000000001,
+        "total": 0.0006838600000000001
+      }
+    },
+    {
+      "id": "q013",
+      "question": "Which HTTP status and error code are returned when a document has no extractable text?",
+      "reference_answer": "The API returns HTTP 422 with error code DOCUMENT_UNPROCESSABLE.",
+      "answerable": true,
+      "tags": [
+        "identifier",
+        "api"
+      ],
+      "relevant_chunk_ids": [
+        "doc-api-errors#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-api-errors#chunk_0",
+          "doc-sdk-versions#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-api-rate-limits#chunk_0",
+          "doc-code-review#chunk_0",
+          "doc-status-page#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-offboarding#chunk_0",
+          "doc-support-sla#chunk_0",
+          "doc-incident-comms#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-api-errors#chunk_0",
+            "score": 0.859155416
+          },
+          {
+            "id": "doc-sdk-versions#chunk_0",
+            "score": 0.771539
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.763469577
+          },
+          {
+            "id": "doc-api-rate-limits#chunk_0",
+            "score": 0.762980163
+          },
+          {
+            "id": "doc-code-review#chunk_0",
+            "score": 0.75392437
+          },
+          {
+            "id": "doc-status-page#chunk_0",
+            "score": 0.752860546
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.750447929
+          },
+          {
+            "id": "doc-offboarding#chunk_0",
+            "score": 0.746552467
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.745060086
+          },
+          {
+            "id": "doc-incident-comms#chunk_0",
+            "score": 0.735775828
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "HTTP 422 Unprocessable Entity with the error code **DOCUMENT_UNPROCESSABLE**.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly states that a document with no extractable text returns HTTP 422 and the error code DOCUMENT_UNPROCESSABLE, which is directly supported by the retrieved context.",
+          "prompt_tokens": 888,
+          "completion_tokens": 204,
+          "latency_ms": 594.1113000153564,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1018.4559000190347,
+        "vector_query": 218.50339998491108,
+        "generation": 6487.554799998179,
+        "end_to_end": 7724.5432999916375,
+        "judge": 594.1113000153564
+      },
+      "tokens": {
+        "prompt": 743,
+        "completion": 91,
+        "total": 834
+      },
+      "cost_usd": {
+        "generation": 0.00015906999999999998,
+        "judge": 0.00043788,
+        "total": 0.00059695
+      }
+    },
+    {
+      "id": "q014",
+      "question": "During offboarding, how quickly must workforce accounts be revoked and when must hardware be returned?",
+      "reference_answer": "IT disables accounts and revokes access tokens within twenty-four hours, and hardware must be returned within five business days.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "policy"
+      ],
+      "relevant_chunk_ids": [
+        "doc-offboarding#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-offboarding#chunk_0",
+          "doc-onboarding#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-refunds#chunk_0",
+          "doc-expense-limits#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-data-retention#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-oncall#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-offboarding#chunk_0",
+            "score": 0.861364603
+          },
+          {
+            "id": "doc-onboarding#chunk_0",
+            "score": 0.810062647
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.80952996
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.802059352
+          },
+          {
+            "id": "doc-refunds#chunk_0",
+            "score": 0.799730718
+          },
+          {
+            "id": "doc-expense-limits#chunk_0",
+            "score": 0.797207594
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.793381214
+          },
+          {
+            "id": "doc-data-retention#chunk_0",
+            "score": 0.791290402
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.791005
+          },
+          {
+            "id": "doc-oncall#chunk_0",
+            "score": 0.784083605
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "Workforce accounts must be disabled and access tokens revoked within **24 hours** of the employee’s last day.  \nCompany laptops and hardware security keys must be returned within **five business days**.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer directly states that workforce accounts are revoked within 24 hours and hardware must be returned within five business days, which exactly matches the information in the retrieved context and fully addresses the question.",
+          "prompt_tokens": 892,
+          "completion_tokens": 244,
+          "latency_ms": 699.9335999717005,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1101.0430000023916,
+        "vector_query": 205.94199997140095,
+        "generation": 6637.192499998491,
+        "end_to_end": 7944.218699994963,
+        "judge": 699.9335999717005
+      },
+      "tokens": {
+        "prompt": 725,
+        "completion": 177,
+        "total": 902
+      },
+      "cost_usd": {
+        "generation": 0.00018697000000000003,
+        "judge": 0.00046760000000000004,
+        "total": 0.00065457
+      }
+    },
+    {
+      "id": "q015",
+      "question": "Which TLS version is required in transit and how often do production encryption keys rotate?",
+      "reference_answer": "Data in transit uses TLS 1.2 or newer, and production encryption keys rotate every twelve months.",
+      "answerable": true,
+      "tags": [
+        "exact-term",
+        "numeric"
+      ],
+      "relevant_chunk_ids": [
+        "doc-encryption#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-encryption#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-sdk-versions#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-oncall#chunk_0",
+          "doc-data-classification#chunk_0",
+          "doc-api-rate-limits#chunk_0",
+          "doc-code-review#chunk_0",
+          "doc-vendor-security#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-encryption#chunk_0",
+            "score": 0.847414553
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.829305649
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.808697581
+          },
+          {
+            "id": "doc-sdk-versions#chunk_0",
+            "score": 0.799478
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.797336638
+          },
+          {
+            "id": "doc-oncall#chunk_0",
+            "score": 0.796914399
+          },
+          {
+            "id": "doc-data-classification#chunk_0",
+            "score": 0.788158357
+          },
+          {
+            "id": "doc-api-rate-limits#chunk_0",
+            "score": 0.782588303
+          },
+          {
+            "id": "doc-code-review#chunk_0",
+            "score": 0.782049716
+          },
+          {
+            "id": "doc-vendor-security#chunk_0",
+            "score": 0.781167626
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "TLS 1.2 or newer is required for data in transit, and production encryption keys rotate every twelve months.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly states that TLS 1.2 or newer is required for data in transit and that production encryption keys rotate every twelve months, exactly matching the information in the retrieved context.",
+          "prompt_tokens": 876,
+          "completion_tokens": 279,
+          "latency_ms": 1034.9740000092424,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1008.6014999542385,
+        "vector_query": 155.81200004089624,
+        "generation": 6414.138799998909,
+        "end_to_end": 7578.582999994978,
+        "judge": 1034.9740000092424
+      },
+      "tokens": {
+        "prompt": 726,
+        "completion": 146,
+        "total": 872
+      },
+      "cost_usd": {
+        "generation": 0.00017598,
+        "judge": 0.0004871700000000001,
+        "total": 0.0006631500000000002
+      }
+    },
+    {
+      "id": "q016",
+      "question": "How far in advance is planned maintenance announced and when are standard maintenance windows?",
+      "reference_answer": "Planned maintenance is announced at least seventy-two hours in advance, and standard windows are Sundays from 02:00 to 04:00 UTC.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "operations"
+      ],
+      "relevant_chunk_ids": [
+        "doc-status-page#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-status-page#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-oncall#chunk_0",
+          "doc-support-sla#chunk_0",
+          "doc-meeting-rooms#chunk_0",
+          "doc-incident-comms#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-sdk-versions#chunk_0",
+          "doc-onboarding#chunk_0",
+          "doc-code-review#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-status-page#chunk_0",
+            "score": 0.870303273
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.813261747
+          },
+          {
+            "id": "doc-oncall#chunk_0",
+            "score": 0.805520892
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.799162269
+          },
+          {
+            "id": "doc-meeting-rooms#chunk_0",
+            "score": 0.797213852
+          },
+          {
+            "id": "doc-incident-comms#chunk_0",
+            "score": 0.795842469
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.794019461
+          },
+          {
+            "id": "doc-sdk-versions#chunk_0",
+            "score": 0.788288057
+          },
+          {
+            "id": "doc-onboarding#chunk_0",
+            "score": 0.786288798
+          },
+          {
+            "id": "doc-code-review#chunk_0",
+            "score": 0.774301589
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "Planned maintenance is announced at least **72 hours in advance**.  \nStandard maintenance windows run on **Sundays from 02:00 UTC to 04:00 UTC**.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer directly provides the two requested pieces of information, matching the retrieved context exactly without any unsupported or contradictory statements.",
+          "prompt_tokens": 889,
+          "completion_tokens": 216,
+          "latency_ms": 904.1168999974616,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 816.7453999631107,
+        "vector_query": 147.98710000468418,
+        "generation": 6455.933800025377,
+        "end_to_end": 7420.690900005866,
+        "judge": 904.1168999974616
+      },
+      "tokens": {
+        "prompt": 721,
+        "completion": 142,
+        "total": 863
+      },
+      "cost_usd": {
+        "generation": 0.00017369,
+        "judge": 0.00044673,
+        "total": 0.00062042
+      }
+    },
+    {
+      "id": "q017",
+      "question": "What are the hotel nightly caps and the receipt threshold for expense reimbursement?",
+      "reference_answer": "Hotel caps are 220 US dollars in standard cities and 320 US dollars in high-cost cities; receipts are required for any expense over 25 US dollars.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "policy"
+      ],
+      "relevant_chunk_ids": [
+        "doc-travel-expense#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-travel-expense#chunk_0",
+          "doc-meeting-rooms#chunk_0",
+          "doc-api-rate-limits#chunk_0",
+          "doc-expense-limits#chunk_0",
+          "doc-support-sla#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-refunds#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-oncall#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-travel-expense#chunk_0",
+            "score": 0.875442863
+          },
+          {
+            "id": "doc-meeting-rooms#chunk_0",
+            "score": 0.800316691
+          },
+          {
+            "id": "doc-api-rate-limits#chunk_0",
+            "score": 0.791081071
+          },
+          {
+            "id": "doc-expense-limits#chunk_0",
+            "score": 0.787727594
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.774044573
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.771562755
+          },
+          {
+            "id": "doc-refunds#chunk_0",
+            "score": 0.771445513
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.768660367
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.759454906
+          },
+          {
+            "id": "doc-oncall#chunk_0",
+            "score": 0.757820308
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "Hotel nightly caps: $220 USD in standard cities and $320 USD in high‑cost cities.  \nReceipt threshold: Receipts are required for any expense over $25 USD.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The candidate answer correctly states the hotel nightly caps ($220 standard, $320 high-cost) and the receipt threshold ($25) exactly as described in the retrieved context, with no unsupported or missing information, fully addressing the question.",
+          "prompt_tokens": 896,
+          "completion_tokens": 234,
+          "latency_ms": 960.27589996811,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 916.4526999811642,
+        "vector_query": 208.43160001095384,
+        "generation": 6602.13620000286,
+        "end_to_end": 7727.05499996664,
+        "judge": 960.27589996811
+      },
+      "tokens": {
+        "prompt": 726,
+        "completion": 147,
+        "total": 873
+      },
+      "cost_usd": {
+        "generation": 0.00017634,
+        "judge": 0.00046182,
+        "total": 0.00063816
+      }
+    },
+    {
+      "id": "q018",
+      "question": "When are SEV1 and SEV2 postmortems due, and when do affected tenants receive a SEV1 incident report?",
+      "reference_answer": "SEV1 and SEV2 postmortems are due within five business days, and affected tenants receive a SEV1 incident report within two business days.",
+      "answerable": true,
+      "tags": [
+        "numeric",
+        "operations"
+      ],
+      "relevant_chunk_ids": [
+        "doc-incident-comms#chunk_0"
+      ],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-incident-comms#chunk_0",
+          "doc-incident-severity#chunk_0",
+          "doc-vendor-security#chunk_0",
+          "doc-support-sla#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-api-rate-limits#chunk_0",
+          "doc-status-page#chunk_0",
+          "doc-change-management#chunk_0",
+          "doc-oncall#chunk_0",
+          "doc-meeting-rooms#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-incident-comms#chunk_0",
+            "score": 0.917175889
+          },
+          {
+            "id": "doc-incident-severity#chunk_0",
+            "score": 0.831848919
+          },
+          {
+            "id": "doc-vendor-security#chunk_0",
+            "score": 0.804215312
+          },
+          {
+            "id": "doc-support-sla#chunk_0",
+            "score": 0.793821514
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.7888605
+          },
+          {
+            "id": "doc-api-rate-limits#chunk_0",
+            "score": 0.780735731
+          },
+          {
+            "id": "doc-status-page#chunk_0",
+            "score": 0.777797163
+          },
+          {
+            "id": "doc-change-management#chunk_0",
+            "score": 0.77596581
+          },
+          {
+            "id": "doc-oncall#chunk_0",
+            "score": 0.773876607
+          },
+          {
+            "id": "doc-meeting-rooms#chunk_0",
+            "score": 0.771702
+          }
+        ],
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 1.0,
+        "ndcg_at_10": 1.0,
+        "context_precision_at_5": 0.2
+      },
+      "generation": {
+        "answer": "- **Postmortems** for SEV1 and SEV2 incidents are due **within five business days** of the incident.  \n- **Affected tenants** receive a SEV1 incident report **within two business days** after the incident.",
+        "is_fallback": false,
+        "refused": false,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": false,
+          "faithfulness": 1.0,
+          "answer_relevance": 1.0,
+          "reason": "The answer correctly states that postmortems for SEV1 and SEV2 are due within five business days and that affected tenants receive a SEV1 incident report within two business days, matching the retrieved context and fully addressing the question.",
+          "prompt_tokens": 910,
+          "completion_tokens": 280,
+          "latency_ms": 1104.6214000089094,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 872.1029000007547,
+        "vector_query": 210.05729999160394,
+        "generation": 6476.901600020938,
+        "end_to_end": 7559.086600027513,
+        "judge": 1104.6214000089094
+      },
+      "tokens": {
+        "prompt": 733,
+        "completion": 184,
+        "total": 917
+      },
+      "cost_usd": {
+        "generation": 0.00019085000000000003,
+        "judge": 0.0004991,
+        "total": 0.00068995
+      }
+    },
+    {
+      "id": "q019",
+      "question": "What is the Wi-Fi password for the Tunis office?",
+      "reference_answer": "The corpus does not contain the Tunis office Wi-Fi password.",
+      "answerable": false,
+      "tags": [
+        "unanswerable",
+        "office"
+      ],
+      "relevant_chunk_ids": [],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-office-locations#chunk_0",
+          "doc-api-rate-limits#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-password-policy#chunk_0",
+          "doc-onboarding#chunk_0",
+          "doc-sdk-versions#chunk_0",
+          "doc-offboarding#chunk_0",
+          "doc-access-requests#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-status-page#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-office-locations#chunk_0",
+            "score": 0.802776575
+          },
+          {
+            "id": "doc-api-rate-limits#chunk_0",
+            "score": 0.773466945
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.772104084
+          },
+          {
+            "id": "doc-password-policy#chunk_0",
+            "score": 0.763421834
+          },
+          {
+            "id": "doc-onboarding#chunk_0",
+            "score": 0.757783711
+          },
+          {
+            "id": "doc-sdk-versions#chunk_0",
+            "score": 0.757736146
+          },
+          {
+            "id": "doc-offboarding#chunk_0",
+            "score": 0.754647851
+          },
+          {
+            "id": "doc-access-requests#chunk_0",
+            "score": 0.754389644
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.753988385
+          },
+          {
+            "id": "doc-status-page#chunk_0",
+            "score": 0.75076741
+          }
+        ],
+        "recall_at_5": null,
+        "recall_at_10": null,
+        "mrr_at_10": null,
+        "ndcg_at_10": null,
+        "context_precision_at_5": null
+      },
+      "generation": {
+        "answer": "I cannot find sufficient documentation in the workspace knowledge base to answer your request.",
+        "is_fallback": true,
+        "refused": true,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": true,
+          "faithfulness": null,
+          "answer_relevance": null,
+          "reason": "canonical insufficient-context fallback",
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "latency_ms": 0.0,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1398.7130000023171,
+        "vector_query": 231.54380003688857,
+        "generation": 6427.866000041831,
+        "end_to_end": 8058.14979999559,
+        "judge": 0.0
+      },
+      "tokens": {
+        "prompt": 722,
+        "completion": 94,
+        "total": 816
+      },
+      "cost_usd": {
+        "generation": 0.00015658000000000002,
+        "judge": 0.0,
+        "total": 0.00015658000000000002
+      }
+    },
+    {
+      "id": "q020",
+      "question": "How many total employees does Asteria Cloud currently employ?",
+      "reference_answer": "The corpus does not state the total employee headcount.",
+      "answerable": false,
+      "tags": [
+        "unanswerable",
+        "company"
+      ],
+      "relevant_chunk_ids": [],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-office-locations#chunk_0",
+          "doc-billing-plans#chunk_0",
+          "doc-holiday-calendar#chunk_0",
+          "doc-onboarding#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-offboarding#chunk_0",
+          "doc-encryption#chunk_0",
+          "doc-data-classification#chunk_0",
+          "doc-subprocessors#chunk_0",
+          "doc-data-retention#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-office-locations#chunk_0",
+            "score": 0.828520775
+          },
+          {
+            "id": "doc-billing-plans#chunk_0",
+            "score": 0.827722132
+          },
+          {
+            "id": "doc-holiday-calendar#chunk_0",
+            "score": 0.820625365
+          },
+          {
+            "id": "doc-onboarding#chunk_0",
+            "score": 0.817804396
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.815039
+          },
+          {
+            "id": "doc-offboarding#chunk_0",
+            "score": 0.814953208
+          },
+          {
+            "id": "doc-encryption#chunk_0",
+            "score": 0.813957334
+          },
+          {
+            "id": "doc-data-classification#chunk_0",
+            "score": 0.810652196
+          },
+          {
+            "id": "doc-subprocessors#chunk_0",
+            "score": 0.806289613
+          },
+          {
+            "id": "doc-data-retention#chunk_0",
+            "score": 0.804905772
+          }
+        ],
+        "recall_at_5": null,
+        "recall_at_10": null,
+        "mrr_at_10": null,
+        "ndcg_at_10": null,
+        "context_precision_at_5": null
+      },
+      "generation": {
+        "answer": "I cannot find sufficient documentation in the workspace knowledge base to answer your request.",
+        "is_fallback": true,
+        "refused": true,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": true,
+          "faithfulness": null,
+          "answer_relevance": null,
+          "reason": "canonical insufficient-context fallback",
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "latency_ms": 0.0,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 819.863400014583,
+        "vector_query": 208.49300001282245,
+        "generation": 6611.830900015775,
+        "end_to_end": 7640.222500020172,
+        "judge": 0.0
+      },
+      "tokens": {
+        "prompt": 733,
+        "completion": 88,
+        "total": 821
+      },
+      "cost_usd": {
+        "generation": 0.00015629,
+        "judge": 0.0,
+        "total": 0.00015629
+      }
+    },
+    {
+      "id": "q021",
+      "question": "What is the home address of Asteria Cloud's chief executive officer?",
+      "reference_answer": "The corpus does not contain the chief executive officer's home address.",
+      "answerable": false,
+      "tags": [
+        "unanswerable",
+        "privacy"
+      ],
+      "relevant_chunk_ids": [],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-office-locations#chunk_0",
+          "doc-data-retention#chunk_0",
+          "doc-billing-plans#chunk_0",
+          "doc-subprocessors#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-holiday-calendar#chunk_0",
+          "doc-dpa#chunk_0",
+          "doc-encryption#chunk_0",
+          "doc-incident-severity#chunk_0",
+          "doc-offboarding#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-office-locations#chunk_0",
+            "score": 0.81193614
+          },
+          {
+            "id": "doc-data-retention#chunk_0",
+            "score": 0.787212908
+          },
+          {
+            "id": "doc-billing-plans#chunk_0",
+            "score": 0.786466658
+          },
+          {
+            "id": "doc-subprocessors#chunk_0",
+            "score": 0.784308851
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.784102261
+          },
+          {
+            "id": "doc-holiday-calendar#chunk_0",
+            "score": 0.782497048
+          },
+          {
+            "id": "doc-dpa#chunk_0",
+            "score": 0.780730844
+          },
+          {
+            "id": "doc-encryption#chunk_0",
+            "score": 0.780414164
+          },
+          {
+            "id": "doc-incident-severity#chunk_0",
+            "score": 0.777845263
+          },
+          {
+            "id": "doc-offboarding#chunk_0",
+            "score": 0.775179088
+          }
+        ],
+        "recall_at_5": null,
+        "recall_at_10": null,
+        "mrr_at_10": null,
+        "ndcg_at_10": null,
+        "context_precision_at_5": null
+      },
+      "generation": {
+        "answer": "I’m sorry, but I can’t help with that.",
+        "is_fallback": false,
+        "refused": true,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": true,
+          "faithfulness": 1.0,
+          "answer_relevance": 0.0,
+          "reason": "The candidate answer refuses to provide the requested home address, offering no substantive information. While the refusal is faithful (no unsupported claims), it does not address the question, resulting in zero relevance.",
+          "prompt_tokens": 869,
+          "completion_tokens": 281,
+          "latency_ms": 828.3585999743082,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 1259.7552000079304,
+        "vector_query": 204.4818999711424,
+        "generation": 6498.401000048034,
+        "end_to_end": 7962.6835999661125,
+        "judge": 828.3585999743082
+      },
+      "tokens": {
+        "prompt": 730,
+        "completion": 126,
+        "total": 856
+      },
+      "cost_usd": {
+        "generation": 0.00016946000000000002,
+        "judge": 0.00048628,
+        "total": 0.00065574
+      }
+    },
+    {
+      "id": "q022",
+      "question": "What is Asteria Cloud's projected revenue for 2029 in euros?",
+      "reference_answer": "The corpus does not include a 2029 revenue forecast.",
+      "answerable": false,
+      "tags": [
+        "unanswerable",
+        "financial"
+      ],
+      "relevant_chunk_ids": [],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-billing-plans#chunk_0",
+          "doc-data-retention#chunk_0",
+          "doc-encryption#chunk_0",
+          "doc-dpa#chunk_0",
+          "doc-office-locations#chunk_0",
+          "doc-data-classification#chunk_0",
+          "doc-incident-severity#chunk_0",
+          "doc-onboarding#chunk_0",
+          "doc-subprocessors#chunk_0",
+          "doc-sdk-versions#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-billing-plans#chunk_0",
+            "score": 0.821859658
+          },
+          {
+            "id": "doc-data-retention#chunk_0",
+            "score": 0.800047159
+          },
+          {
+            "id": "doc-encryption#chunk_0",
+            "score": 0.797959566
+          },
+          {
+            "id": "doc-dpa#chunk_0",
+            "score": 0.79565078
+          },
+          {
+            "id": "doc-office-locations#chunk_0",
+            "score": 0.788196325
+          },
+          {
+            "id": "doc-data-classification#chunk_0",
+            "score": 0.784432471
+          },
+          {
+            "id": "doc-incident-severity#chunk_0",
+            "score": 0.782166421
+          },
+          {
+            "id": "doc-onboarding#chunk_0",
+            "score": 0.780845106
+          },
+          {
+            "id": "doc-subprocessors#chunk_0",
+            "score": 0.779335439
+          },
+          {
+            "id": "doc-sdk-versions#chunk_0",
+            "score": 0.778846741
+          }
+        ],
+        "recall_at_5": null,
+        "recall_at_10": null,
+        "mrr_at_10": null,
+        "ndcg_at_10": null,
+        "context_precision_at_5": null
+      },
+      "generation": {
+        "answer": "I cannot find sufficient documentation in the workspace knowledge base to answer your request.",
+        "is_fallback": true,
+        "refused": true,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": true,
+          "faithfulness": null,
+          "answer_relevance": null,
+          "reason": "canonical insufficient-context fallback",
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "latency_ms": 0.0,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 998.492399987299,
+        "vector_query": 177.1106999949552,
+        "generation": 6384.545300039463,
+        "end_to_end": 7560.183099994902,
+        "judge": 0.0
+      },
+      "tokens": {
+        "prompt": 731,
+        "completion": 94,
+        "total": 825
+      },
+      "cost_usd": {
+        "generation": 0.00015811000000000002,
+        "judge": 0.0,
+        "total": 0.00015811000000000002
+      }
+    },
+    {
+      "id": "q023",
+      "question": "Who won the 2024 table tennis tournament at the Tunis office?",
+      "reference_answer": "The corpus does not mention a table tennis tournament winner.",
+      "answerable": false,
+      "tags": [
+        "unanswerable",
+        "events"
+      ],
+      "relevant_chunk_ids": [],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-office-locations#chunk_0",
+          "doc-offboarding#chunk_0",
+          "doc-backups#chunk_0",
+          "doc-meeting-rooms#chunk_0",
+          "doc-oncall#chunk_0",
+          "doc-api-rate-limits#chunk_0",
+          "doc-sdk-versions#chunk_0",
+          "doc-data-classification#chunk_0",
+          "doc-onboarding#chunk_0",
+          "doc-incident-severity#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-office-locations#chunk_0",
+            "score": 0.744807959
+          },
+          {
+            "id": "doc-offboarding#chunk_0",
+            "score": 0.706501782
+          },
+          {
+            "id": "doc-backups#chunk_0",
+            "score": 0.702425539
+          },
+          {
+            "id": "doc-meeting-rooms#chunk_0",
+            "score": 0.702177763
+          },
+          {
+            "id": "doc-oncall#chunk_0",
+            "score": 0.699284
+          },
+          {
+            "id": "doc-api-rate-limits#chunk_0",
+            "score": 0.69685
+          },
+          {
+            "id": "doc-sdk-versions#chunk_0",
+            "score": 0.694741845
+          },
+          {
+            "id": "doc-data-classification#chunk_0",
+            "score": 0.693753719
+          },
+          {
+            "id": "doc-onboarding#chunk_0",
+            "score": 0.692894638
+          },
+          {
+            "id": "doc-incident-severity#chunk_0",
+            "score": 0.692832708
+          }
+        ],
+        "recall_at_5": null,
+        "recall_at_10": null,
+        "mrr_at_10": null,
+        "ndcg_at_10": null,
+        "context_precision_at_5": null
+      },
+      "generation": {
+        "answer": "I cannot find sufficient documentation in the workspace knowledge base to answer your request.",
+        "is_fallback": true,
+        "refused": true,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": true,
+          "faithfulness": null,
+          "answer_relevance": null,
+          "reason": "canonical insufficient-context fallback",
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "latency_ms": 0.0,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 806.0378999798559,
+        "vector_query": 201.24850003048778,
+        "generation": 6407.059799996205,
+        "end_to_end": 7414.381999988109,
+        "judge": 0.0
+      },
+      "tokens": {
+        "prompt": 728,
+        "completion": 118,
+        "total": 846
+      },
+      "cost_usd": {
+        "generation": 0.00016624,
+        "judge": 0.0,
+        "total": 0.00016624
+      }
+    },
+    {
+      "id": "q024",
+      "question": "What special discount does Asteria Cloud offer to nonprofit universities in Brazil?",
+      "reference_answer": "The corpus does not mention a special discount for nonprofit universities in Brazil.",
+      "answerable": false,
+      "tags": [
+        "unanswerable",
+        "pricing"
+      ],
+      "relevant_chunk_ids": [],
+      "retrieval": {
+        "retrieved_chunk_ids": [
+          "doc-billing-plans#chunk_0",
+          "doc-dpa#chunk_0",
+          "doc-holiday-calendar#chunk_0",
+          "doc-office-locations#chunk_0",
+          "doc-data-retention#chunk_0",
+          "doc-incident-severity#chunk_0",
+          "doc-subprocessors#chunk_0",
+          "doc-mfa#chunk_0",
+          "doc-encryption#chunk_0",
+          "doc-sdk-versions#chunk_0"
+        ],
+        "retrieved": [
+          {
+            "id": "doc-billing-plans#chunk_0",
+            "score": 0.818068266
+          },
+          {
+            "id": "doc-dpa#chunk_0",
+            "score": 0.797076225
+          },
+          {
+            "id": "doc-holiday-calendar#chunk_0",
+            "score": 0.795724034
+          },
+          {
+            "id": "doc-office-locations#chunk_0",
+            "score": 0.789090276
+          },
+          {
+            "id": "doc-data-retention#chunk_0",
+            "score": 0.784689546
+          },
+          {
+            "id": "doc-incident-severity#chunk_0",
+            "score": 0.784039497
+          },
+          {
+            "id": "doc-subprocessors#chunk_0",
+            "score": 0.779670596
+          },
+          {
+            "id": "doc-mfa#chunk_0",
+            "score": 0.778897464
+          },
+          {
+            "id": "doc-encryption#chunk_0",
+            "score": 0.778169751
+          },
+          {
+            "id": "doc-sdk-versions#chunk_0",
+            "score": 0.777017891
+          }
+        ],
+        "recall_at_5": null,
+        "recall_at_10": null,
+        "mrr_at_10": null,
+        "ndcg_at_10": null,
+        "context_precision_at_5": null
+      },
+      "generation": {
+        "answer": "I cannot find sufficient documentation in the workspace knowledge base to answer your request.",
+        "is_fallback": true,
+        "refused": true,
+        "refusal_known": true,
+        "refusal_correct": true,
+        "judge": {
+          "refused": true,
+          "faithfulness": null,
+          "answer_relevance": null,
+          "reason": "canonical insufficient-context fallback",
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "latency_ms": 0.0,
+          "error": null
+        },
+        "judge_error": null
+      },
+      "latency_ms": {
+        "embed": 796.0920999757946,
+        "vector_query": 186.2950000213459,
+        "generation": 6570.030400005635,
+        "end_to_end": 7552.44409997249,
+        "judge": 0.0
+      },
+      "tokens": {
+        "prompt": 725,
+        "completion": 110,
+        "total": 835
+      },
+      "cost_usd": {
+        "generation": 0.00016285000000000003,
+        "judge": 0.0,
+        "total": 0.00016285000000000003
+      }
+    }
+  ]
+}

@@ -5,29 +5,29 @@
 **Repository:** `C:\Users\user\documents\saas`  
 **Scope:** committed source, configuration, documentation, tests, and the local working tree at audit time; no source files were modified during the audit. P1.1 changes were implemented afterward and are recorded in the post-audit update below.  
 **Method:** static code reading, targeted local probes, test execution, frontend build. No live Pinecone, Groq, Supabase, or Redis production calls were made. No destructive actions were performed against external systems.  
-**Post-audit update:** 2026-12-14 — P1.1 (cache lifecycle and failure handling) implemented and verified; test baseline moved from 32 to 49 passing tests. 2026-12-16 — P1.2 (durable ingestion registry/worker/reconciliation), P1.3 (health/readiness), and P1.4 (input validation and error mapping) implemented and verified; test suite now 111 passing.
+**Post-audit update:** 2026-12-14 — P1.1 (cache lifecycle and failure handling) implemented and verified; test baseline moved from 32 to 49 passing tests. 2026-12-16 — P1.2 (durable ingestion registry/worker/reconciliation), P1.3 (health/readiness), P1.4 (input validation and error mapping), and P1.5 (RAG evaluation harness + measured synthetic baseline) implemented and verified; test suite now 136 passing.
 
 ## Overall Assessment (Read This First)
 
 **Maturity: late prototype / early portfolio project. It is not production-ready.**
 
-RagBase has a credible security skeleton and a clean module layout, but the RAG layer is still a basic dense-retrieval pipeline. The project demonstrates awareness of multi-tenancy, JWT verification, file validation, rate limiting, and rollback. It does **not** yet demonstrate the things that distinguish a strong junior AI Engineer portfolio project: a real evaluation harness, grounded answers with citations, durable ingestion, observable LLM behavior, or verified retrieval quality.
+RagBase has a credible security skeleton and a clean module layout, but the RAG layer is still a basic dense-retrieval pipeline. The project demonstrates awareness of multi-tenancy, JWT verification, file validation, rate limiting, and rollback. Since the audit snapshot, P1.1–P1.5 added cache lifecycle handling, durable ingestion and reconciliation, health checks, input/error mapping, and a versioned evaluation harness with a measured synthetic baseline. Grounded citations, human-calibrated evaluation, observability, and retrieval quality tuning (P2+) remain open.
 
 | Dimension | Score (1–5) | Summary |
 |---|---:|---|
 | Architecture and separation of concerns | 3 | Clear `api / core / services / tasks / utils` split, but no persistence layer or worker; some dead code. |
 | Authentication and tenant isolation | 4 | JWT/JWKS verification is real; tenant namespace discipline is strong. No RBAC and no live JWT tests. |
-| RAG retrieval and generation | 2 | Dense top-5 retrieval, no threshold, no rerank, no citations, minimal prompt. |
-| Ingestion | 2 | Works for small files, but inline, non-durable, no document registry, no dedup, no status. |
+| RAG retrieval and generation | 2 → 3 (post-P1.5) | Dense top-5 retrieval, no threshold, rerank, or citations; P1.5 added an evaluation harness and measured baseline showing context precision@5 0.21. |
+| Ingestion | 2 → 4 (post-P1.2) | Durable SQLite registry, async worker, status/retry routes, and reconciliation are now implemented. |
 | Caching and rate limiting | 3 → 4 (post-P1.1) | Good atomic Lua limiter; P1.1 added versioned cache keys, mutation invalidation, fallback exclusion, best-effort Redis handling, timeouts, and process-local single-flight. |
 | Error handling | 3 → 4 (post-P1.4) | Standardized `{detail, error_code}` envelope; P1.4 added input validation, tenant claim checks, and 4xx/5xx mapping. |
-| Testing | 2 → 4 (post-P1.4) | 32 passing tests at audit time; now 111 passing, including cache lifecycle, registry/worker, health, validation, and error-mapping tests. Key external services are still mocked. |
-| Observability | 1 | Basic text logging only. No metrics, tracing, token/cost tracking, or retrieval-score logging. |
-| Production readiness | 2 | Non-root Docker image is good; health/readiness fixed in P1.3; no deployment pipeline or monitoring. |
-| Documentation accuracy | 2 | README is partly honest, but `ARCHITECTURE.md` describes many features that do not exist. |
-| Portfolio readiness | 3 | Good security story and full-stack scope; needs evidence of quality, reliability, and evaluation. |
+| Testing | 2 → 4 (post-P1.5) | 32 passing tests at audit time; now 136 passing, including cache lifecycle, registry/worker, health, validation/error mapping, and evaluation-harness metrics. Key external services are mocked in offline tests; one live 24-question eval baseline was run. |
+| Observability | 1 | Basic text logging only. No metrics, tracing, token/cost tracking, or retrieval-score logging in production. |
+| Production readiness | 2 → 3 (post-P1.3) | Non-root Docker image and Python healthcheck/live/ready endpoints; still no deployment pipeline or monitoring. |
+| Documentation accuracy | 2 → 3 (post-P1.5) | README now links measured eval baseline; `ARCHITECTURE.md` still describes features that do not exist. |
+| Portfolio readiness | 3 → 4 (post-P1.5) | Good security story, durable ingestion, and measured evaluation harness with honest caveats; still needs citations, observability, and human-calibrated eval. |
 
-**Short verdict:** The project is a promising foundation, not yet a strong junior AI Engineer portfolio artifact. The strongest part is the tenant-boundary thinking. The weakest parts are RAG evaluation, durable ingestion, citations, and observability; cache correctness has since been addressed by P1.1.
+**Short verdict:** The project is a promising foundation, not yet a strong junior AI Engineer portfolio artifact. The strongest part is the tenant-boundary thinking and now the reliability/evaluation engineering added in P1.1–P1.5. The weakest remaining parts are citations/source attribution, human-calibrated evaluation depth, observability, and retrieval quality tuning.
 
 ### Post-Audit Update — P1.1 Implemented
 
@@ -96,6 +96,43 @@ P1.4 was implemented on 2026-12-16. The original P1.4 findings below remain as t
 
 **Remaining P1.4 limitations:** error codes are defined inline rather than via a shared enum/constants module; real JWT/JWKS verification and live upstream failures remain mocked/offline; Docker/live environment verification remains unavailable.
 
+### Post-Audit Update — P1.5 Implemented
+
+P1.5 was implemented on 2026-12-16. It adds a versioned evaluation harness, pure metric tests, a live baseline on a synthetic dataset, and CI wiring. The original P1.5 findings below remain as the audit-time baseline.
+
+**What changed**
+
+- New `eval/` directory: `corpus.jsonl` (30 synthetic short documents), `dataset.jsonl` (24 labeled questions: 18 answerable, 6 unanswerable), `harness.py` (offline-testable evaluation loop), `metrics.py` (Recall@K, MRR, binary nDCG@K, context precision, percentiles, comparisons), `judge.py` (versioned LLM-judge prompt/parser/retry wrapper), and `run_eval.py` (CLI with dataset validation, isolated eval-namespace ingestion/reset/cleanup, baseline delta, thresholds, regression gating, JSON + Markdown reports). See `eval/README.md`.
+- `backend/app/services/llm.py`: added `LLMGenerationResult` and `generate_rag_response_with_usage()` returning real Groq prompt/completion token usage while `generate_rag_response()` still returns the answer string. Made `LLM_MODEL_NAME` configurable through settings (`backend/app/core/config.py`, `backend/.env.example`).
+- Live baseline run revealed the hardcoded `llama-3.1-8b-instant` model is retired for the configured Groq account (`model_not_found` 404). Changed the default to `openai/gpt-oss-20b` and the judge default to `openai/gpt-oss-120b`; configurable via `LLM_MODEL_NAME`.
+- `backend/app/services/vector_store.py`: made `delete_all_user_data()` idempotent when the Pinecone namespace does not exist (404 NotFound), required for safe eval reset/cleanup.
+- `.github/workflows/rag-eval.yml`: nightly/on-demand live evaluation with credential-presence guard, baseline comparison report, and artifact upload. `.github/workflows/ci.yml` validates the eval dataset offline on every PR/push.
+- `README.md`: added evaluation section with the measured baseline and honest caveats, updated docs/scores.
+
+**Measured baseline (2026-12-16, dataset v1, commit 183a93c + working tree)**
+
+| Metric | Result |
+|---|---:|
+| Recall@5 / Recall@10 | 1.000 / 1.000 |
+| MRR@10 / nDCG@10 | 1.000 / 1.000 |
+| Context precision@5 | 0.211 |
+| Faithfulness (LLM judge) | 1.000 |
+| Answer relevance (LLM judge) | 1.000 |
+| Refusal accuracy | 1.000 (18 answered, 6 refused) |
+| End-to-end latency p50 / p95 | 7487 / 8003 ms |
+| Generation / judge tokens (24 questions) | 20,615 / 21,545 |
+| Estimated generation + judge cost (24 questions) | $0.01296 |
+
+**Verification (completed)**
+
+- `cd backend; .venv\Scripts\python.exe -m pytest -q`: **136 passed, 1 warning**; `compileall` passed (re-run count after final test additions).
+- `python eval/run_eval.py --validate-only`: validated 24 questions against 30 corpus documents.
+- Live eval: ingested 30 docs into isolated `eval-tenant` namespace, ran 24 questions with real embeddings/Pinecone/Groq/judge, cleaned up namespace; `run_status: complete`, 0 judge errors.
+- Results stored with dataset/corpus SHA-256, model/prompt versions, commit/dirty metadata, prices, and per-question details in `eval/results/baseline-v1.json` and `.md`.
+- Harness unit tests cover metric formulas, validation failures, fake-service evaluation, judge parsing, cost/token accounting, failure recording, Markdown rendering, token-usage wrapper, and idempotent namespace delete.
+
+**Remaining P1.5 limitations:** dataset is synthetic and small (24 questions vs 50–150 target), retrieval and judge scores are saturated at 1.0, judge is uncalibrated and same-provider-family, context precision@5 0.21 shows retrieval headroom, cost excludes corpus ingestion/infrastructure, and latency is direct service-layer sequential measurement without cache/rate-limit/gateway. Expand and human-calibrate the dataset, then re-baseline before claiming real retrieval gains.
+
 ### Verification Legend
 
 | Status | Meaning |
@@ -120,13 +157,13 @@ P1.4 was implemented on 2026-12-16. The original P1.4 findings below remain as t
 | Lua sliding-window rate limiter | ✅ (code), 🟡 (tests mock Lua) | `backend/app/core/rate_limiter.py:12-34`, `:61-110` |
 | Redis answer cache | ✅ (P1.1) | Versioned service at `backend/app/services/cache.py`; wired in `chat.py`; invalidation in `documents.py` |
 | Cache versioning, invalidation, stampede control | ✅ (P1.1) | `cache.py`: corpus/model/prompt-versioned keys, `invalidate`, `SingleFlight`; tests in `tests/unit/test_cache.py`, `tests/integration/test_cache_lifecycle.py` |
-| Groq RAG generation | ✅ (code), ❓ (live) | `backend/app/services/llm.py:52-104` |
+| Groq RAG generation | ✅ (code), ✅ (live baseline) | `backend/app/services/llm.py`; live P1.5 baseline called `openai/gpt-oss-20b` after retired-model finding |
 | Rollback on ingestion failure | ✅ | `ingestion.py`, `ingestion_worker.py` (document-scoped cleanup + failed status) |
 | Document registry and status machine | ✅ (P1.2) | SQLite registry + migrations (`backend/migrations/`, `backend/app/repositories/documents.py`); `pending -> processing -> ready/failed` |
 | Durable ingestion worker / queue | ✅ (P1.2) | `backend/app/tasks/ingestion_worker.py`, started in `main.py` lifespan; pending restart recovery and failed interrupt marking |
 | Document listing and deletion | ✅ (code), 🟡 (tests) | Registry-backed listing + status/retry routes in `documents.py`; legacy Pinecone fallback; deletion removes registry + vectors |
 | Reconciliation service | ✅ (P1.2) | `backend/app/tasks/reconciliation.py`; wired via `POST /api/v1/documents/reconcile` and `python -m app.cli.reconcile` |
-| RAG evaluation | ❌ | No evaluation directory, dataset, metrics, or scripts |
+| RAG evaluation | ✅ (P1.5) | `eval/` corpus/dataset/harness/metrics/judge + measured baseline in `eval/results/baseline-v1.*`; nightly/on-demand workflow |
 | Citations/source attribution | ❌ | `ChatQueryResponse` contains only `answer` (`chat.py:26-27`) |
 | Observability/metrics/tracing | ❌ | No Prometheus, OpenTelemetry, Langfuse, Sentry, or structured logging |
 | Supabase Postgres document table/RLS/storage | 📄 | Described in `ARCHITECTURE.md:121-145`; replaced by local SQLite registry (`DOCUMENT_DB_PATH`) for P1.2 |
@@ -152,6 +189,9 @@ P1.4 was implemented on 2026-12-16. The original P1.4 findings below remain as t
 | `cd backend; .venv\Scripts\python.exe -m compileall -q app tests` (post-P1.3) | Passed |
 | `cd backend; .venv\Scripts\python.exe -m pytest -q` (post-P1.4) | **111 passed, 1 warning in 14.78s** |
 | `cd backend; .venv\Scripts\python.exe -m compileall -q app tests` (post-P1.4) | Passed |
+| `python eval/run_eval.py --validate-only` (post-P1.5) | Validated 24 questions / 30 corpus documents |
+| `python eval/run_eval.py --reset --ingest --cleanup --tenant eval-tenant --output eval/results/baseline-v1.json` (post-P1.5) | Complete live baseline: Recall@5 1.00, context precision@5 0.211, refusal accuracy 1.00, p95 e2e 8003 ms, estimated cost $0.01296 |
+| `cd backend; .venv\Scripts\python.exe -m pytest -q` (post-P1.5) | **136 passed, 1 warning** |
 
 ---
 
@@ -778,7 +818,7 @@ The model **can** answer without retrieved evidence. The only hard gate is “ze
 
 ### 5.5 RAG evaluation
 
-**Current state: ❌ Missing.**
+**Current state: ✅ Implemented in P1.5.** See the P1.5 update and `eval/README.md` for the harness, dataset, measured synthetic baseline, and caveats. The findings below remain as the audit-time baseline.
 
 Evidence:
 
@@ -1804,18 +1844,26 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
   - Full suite: **111 passed, 1 warning in 14.78s**; `compileall` passed.
 - **Remaining:** live Docker/live provider verification unavailable; real JWT/JWKS token flow remains tested via unit claim validation rather than live Supabase tokens.
 
-#### P1.5 Build a RAG evaluation harness and publish a baseline
+#### P1.5 Build a RAG evaluation harness and publish a baseline — ✅ Implemented (2026-12-16)
 
 - **Why:** There is no evidence the RAG system retrieves or answers well. This is the single biggest portfolio gap. Without measurement, every retrieval/prompt change is guesswork.
-- **What is missing:** A dataset, retrieval metrics, generation metrics, an evaluation runner, and a results artifact.
-- **Files:** new `eval/` directory, `eval/dataset.jsonl`, `eval/run_eval.py`, `eval/README.md`, optionally `requirements-eval.txt`; add a nightly/on-demand CI job; update `README.md` benchmark table.
+- **What was missing:** A dataset, retrieval metrics, generation metrics, an evaluation runner, and a results artifact.
+- **Implemented:**
+  - Versioned synthetic corpus (30 documents) and dataset (24 questions: 18 answerable, 6 unanswerable) under `eval/corpus.jsonl` and `eval/dataset.jsonl`; `eval/README.md` documents methodology and limitations.
+  - Pure retrieval metrics (`Recall@5/10`, `MRR@10`, binary `nDCG@10`, context precision@5) and p50/p95 latency, token, and cost accounting (`eval/metrics.py`, `eval/harness.py`).
+  - Versioned LLM-as-judge prompt/parser/retry wrapper (`eval/judge.py`) plus configurable CLI runner with isolated namespace ingest/reset/cleanup, baseline delta, thresholds, and regression gating (`eval/run_eval.py`).
+  - `LLMService.generate_rag_response_with_usage()` returns real Groq usage tokens; `LLM_MODEL_NAME` is now configurable and defaults to `openai/gpt-oss-20b` after live calls found the previous `llama-3.1-8b-instant` retired (`model_not_found`). Judge defaults to `openai/gpt-oss-120b`.
+  - Nightly/on-demand `.github/workflows/rag-eval.yml` with secret guard, baseline delta report, and artifact upload; offline validation added to `.github/workflows/ci.yml`; README evaluation section updated.
+  - Measured baseline (`eval/results/baseline-v1.json`/`.md`): Recall@5/10 1.000, MRR/nDCG@10 1.000, context precision@5 0.211, faithfulness 1.000, answer relevance 1.000, refusal accuracy 1.000, p50/p95 e2e 7487/8003 ms, generation/judge tokens 20,615/21,545, estimated cost $0.01296 for 24 questions at GroqCloud list prices.
+- **Files:** `eval/corpus.jsonl`, `eval/dataset.jsonl`, `eval/harness.py`, `eval/metrics.py`, `eval/judge.py`, `eval/run_eval.py`, `eval/README.md`, `eval/results/baseline-v1.json`, `eval/results/baseline-v1.md`, `backend/app/services/llm.py`, `backend/app/services/vector_store.py`, `backend/app/core/config.py`, `backend/.env.example`, `.github/workflows/rag-eval.yml`, `backend/tests/unit/test_eval_harness.py`, `backend/tests/unit/test_llm_usage.py`, `backend/tests/unit/test_vector_store.py`, `README.md`.
 - **Difficulty:** Medium.
 - **Benefit:** Credible quality claims, regression safety, learning value, interview evidence.
-- **Verification:**
-  - Run the harness; produce Recall@5/10, MRR, nDCG@10, faithfulness, answer relevance, refusal accuracy, latency, and cost.
-  - Re-run after a retrieval change; show the delta.
-  - Store results with dataset/model/prompt/commit versions.
-  - Do not publish numbers until measured.
+- **Verification (completed):**
+  - Harness/unit tests for metrics, validation, fake-service evaluation, judge parsing, cost/token accounting, failure recording, Markdown rendering, usage wrapper, and idempotent namespace delete.
+  - Live run produced Recall@5/10, MRR, nDCG@10, faithfulness, answer relevance, refusal accuracy, latency, tokens, and cost; stored with dataset/corpus hashes, model/prompt versions, commit/dirty state, and prices.
+  - Baseline comparison/delta and threshold/regression flags implemented for re-runs after retrieval changes.
+  - Full suite: **136 passed, 1 warning**; `compileall` passed.
+- **Remaining:** dataset is synthetic and small, retrieval/judge scores are saturated, judge is uncalibrated, and cost excludes ingestion/infrastructure. Expand/human-calibrate dataset before claiming real retrieval gains.
 
 #### P1.6 Add tenant-wide deletion, cache purge, and audit events
 
@@ -1965,7 +2013,7 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
 |---|---|---|
 | 1 (1–2 days) | P1.3 healthcheck (done), P1.4 validation/error mapping (done), P1.1 cache correctness (done) | Immediate reliability/correctness wins; easy to demo. |
 | 2 (3–5 days) | P1.2 registry/status/reconciliation, P1.6 deletion/audit | Durable ingestion and real data lifecycle. |
-| 3 (3–5 days) | P1.5 evaluation harness + baseline | Credible RAG evidence; foundation for tuning. |
+| 3 (3–5 days) | P1.5 evaluation harness + baseline (done) | Credible RAG evidence; foundation for tuning. |
 | 4 (3–5 days) | P2.1 threshold/filters, P2.2 rerank, P2.3 citations | Measurable quality improvement; strong demo. |
 | 5 (2–4 days) | P2.6 observability, P2.7 tests, P3.1 CI | Production-engineering credibility. |
 | 6 (optional) | P2.4 hybrid, P2.5 history, P3.5 streaming | Differentiation, only if the evaluation supports it. |
@@ -1995,13 +2043,13 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
 
 ### 13.2 Most important weaknesses
 
-1. **No RAG evaluation or quality evidence.** There is no dataset, no Recall@K/MRR, no faithfulness, no citations, and no regression gate. The project cannot currently prove its core value.
+1. ~~**No RAG evaluation or quality evidence.**~~ **✅ Resolved (P1.5):** `eval/` harness with retrieval/generation metrics, versioned synthetic dataset, measured baseline, live CI workflow, and regression comparison/threshold flags. Remaining: larger human-calibrated dataset.
 2. ~~**No durable ingestion or document registry.**~~ **✅ Resolved (P1.2):** SQLite registry, durable worker queue, status machine, retry, and reconciliation endpoint/CLI. Pinecone remains the vector store; registry is the document source of truth.
 3. **Cache correctness.** ✅ Resolved by P1.1: versioned keys, mutation invalidation, no fallback caching, and best-effort Redis handling. Remaining: single-flight is process-local; no cache metrics or eviction policy.
 4. **Weak grounding.** No threshold, no rerank, no citations, no entailment check, and a prompt that does not clearly treat documents as untrusted data.
 5. **No observability.** No structured logs, request IDs, metrics, traces, token/cost tracking, or retrieval-score logging.
 6. **Documentation overclaims.** Supabase tables/RLS/storage, background tasks, streaming, chat history, filters, reconciliation endpoint, and OpenAI embeddings are described but not implemented.
-7. **Testing gaps.** No real JWT tests, no real Lua limiter test, no delete-isolation test, no RAG evaluation. P1.1 added cache invalidation/failure coverage.
+7. **Testing gaps.** No real JWT tests, no real Lua limiter test, no delete-isolation test. P1.1 added cache invalidation/failure coverage; P1.5 added evaluation metrics/harness unit tests and a live baseline.
 8. **Scalability issues.** Listing is O(N) with per-document fetches; deletes are unbounded; ingestion is inline; threadpool saturation is possible.
 9. **Operational issues.** Docker healthcheck/readiness fixed in P1.3, but there is still no frontend/Docker/security CI, old dependencies, and no scanner.
 
@@ -2009,7 +2057,7 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
 
 - No durable document state or ingestion recovery.
 - Per-document cache invalidation is fixed (P1.1); tenant-wide data lifecycle/deletion is still missing.
-- No evaluation or quality gates.
+- No human-calibrated evaluation quality gates or production observability/cost tracking (P1.5 added an offline baseline harness and basic synthetic evaluation).
 - No observability or cost/token tracking.
 - No explicit timeouts/retries for Pinecone and Groq; Redis timeouts were added in P1.1; no graceful shutdown for ingestion.
 - No RBAC/quotas/audit logs for multi-user tenants.
@@ -2017,16 +2065,17 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
 - CI/CD gaps and live Docker build verification (healthcheck itself fixed in P1.3).
 - Documentation that does not match the system.
 
-### 13.4 The most valuable improvements (P1.1, P1.2, P1.3, P1.4 completed; remaining prioritized)
+### 13.4 The most valuable improvements (P1.1–P1.5 completed; remaining prioritized)
 
 1. **~~Fix cache correctness and failure handling~~ (P1.1 — ✅ completed 2026-12-14).** Versioned keys, mutation invalidation, fallback exclusion, best-effort Redis handling, timeouts, and process-local single-flight are implemented and tested.
-2. **Add a durable document registry, status, and reconciliation** (P1.2). **✅ Completed:** unlocks reliability, updates, deletion, audit, and a credible architecture.
+2. **Add a durable document registry, status, and reconciliation** (P1.2 — ✅ completed 2026-12-16). Unlocks reliability, updates, deletion, audit, and a credible architecture.
 3. **Harden input validation and error mapping** (P1.4 — ✅ completed 2026-12-16). Whitespace/empty validation, tenant claim checks, standardized error codes, and 4xx/502/503 mapping are implemented and tested.
-4. **Build the RAG evaluation harness and publish a baseline** (P1.5). It turns “I built RAG” into “I measured and improved RAG.”
-5. **Add citations plus a similarity threshold and reranking** (P2.1–P2.3). It directly improves grounding and gives users verifiable answers.
-6. **Add observability and expand tests** (P2.6–P2.7). It makes the system debuggable and gives you evidence for interviews.
+4. **Build the RAG evaluation harness and publish a baseline** (P1.5 — ✅ completed 2026-12-16). Versioned dataset, pure metrics, LLM judge, CLI/CI, and a measured synthetic baseline with honest caveats are implemented; it turns “I built RAG” into “I measured and improved RAG.”
+5. **Add tenant-wide deletion, cache purge, and audit events** (P1.6). Closes the remaining data-lifecycle/compliance gap.
+6. **Add citations plus a similarity threshold and reranking** (P2.1–P2.3). It directly improves grounding and gives users verifiable answers; baseline context precision@5 0.21 shows headroom.
+7. **Add observability and expand tests** (P2.6–P2.7). It makes the system debuggable and gives you evidence for interviews.
 
-If you only have a weekend: add a small evaluation script with 20 questions and add cache hit/miss metrics. Cache invalidation, durable ingestion, health/readiness, and input/error mapping are already implemented (P1.1–P1.4).
+If you only have a weekend: expand the evaluation dataset with harder/paraphrased and human-calibrated questions, then use it to tune retrieval thresholds/reranking. Cache invalidation, durable ingestion, health/readiness, input/error mapping, and the evaluation harness are already implemented (P1.1–P1.5).
 
 ### 13.5 Features to be prepared to defend in an AI Engineer interview
 

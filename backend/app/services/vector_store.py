@@ -9,6 +9,7 @@ from typing import Any, NotRequired, TypedDict
 import anyio
 import requests
 from pinecone import Index, Pinecone
+from pinecone.core.client.exceptions import NotFoundException
 
 from app.core.config import settings
 
@@ -343,6 +344,11 @@ class VectorStoreService:
         try:
             self._index.delete(delete_all=True, namespace=self.tenant_id)
             logger.info("Deleted all vectors for tenant '%s'.", self.tenant_id)
+        except NotFoundException:
+            logger.info(
+                "No existing vectors found for tenant '%s'; namespace already empty.",
+                self.tenant_id,
+            )
         except Exception as exc:
             logger.error(
                 "Failed to delete all data for tenant '%s': %s", self.tenant_id, exc

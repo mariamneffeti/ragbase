@@ -20,6 +20,7 @@ RagBase is an enterprise-pattern RAG system providing strict multi-tenant isolat
 - Redis response caching and per-tenant request rate limits.
 - Async FastAPI routes and background-friendly document processing.
 - File type validation, request limits, and container health checks.
+- Versioned RAG evaluation harness with retrieval/generation metrics and a measured baseline.
 - Next.js dashboard for document management and chat.
 
 Chat currently returns a complete JSON answer; token-by-token streaming is on the roadmap.
@@ -116,7 +117,45 @@ pip install -r requirements.txt
 pytest
 ```
 
-GitHub Actions runs the backend suite on pushes and pull requests.
+GitHub Actions runs the backend suite on pushes and pull requests, including
+offline evaluation-harness unit tests and dataset validation. Live RAG
+evaluation runs nightly/on-demand in `rag-eval.yml` when provider secrets are
+configured.
+
+## RAG Evaluation
+
+The `eval/` directory contains a versioned synthetic corpus (30 documents),
+24 labeled questions (18 answerable, 6 unanswerable), pure retrieval metrics,
+an LLM-judge generation evaluation, and a measured baseline. See
+[`eval/README.md`](eval/README.md) for methodology, commands, and limitations.
+
+```bash
+# Offline schema validation (no credentials needed)
+python eval/run_eval.py --validate-only
+
+# Live baseline against configured Pinecone/Groq credentials
+python eval/run_eval.py --reset --ingest --cleanup --tenant eval-tenant \
+  --output eval/results/baseline-v1.json
+```
+
+Measured baseline (2026-12-16, dataset v1, `openai/gpt-oss-20b` generation,
+`openai/gpt-oss-120b` judge):
+
+| Metric | Baseline |
+| --- | ---: |
+| Recall@5 / Recall@10 | 1.000 / 1.000 |
+| MRR@10 / nDCG@10 | 1.000 / 1.000 |
+| Context precision@5 | 0.211 |
+| Faithfulness / answer relevance | 1.000 / 1.000 |
+| Refusal accuracy | 1.000 |
+| End-to-end latency p50 / p95 | 7487 / 8003 ms |
+| Generation / judge tokens (24 questions) | 20,615 / 21,545 |
+| Estimated generation + judge cost (24 questions) | $0.01296 |
+
+Synthetic scores are saturated and this is a small regression baseline, not
+evidence of production quality; full per-question results and caveats are in
+[`eval/results/baseline-v1.md`](eval/results/baseline-v1.md) and
+[`eval/README.md`](eval/README.md).
 
 ## Project Structure
 
@@ -130,7 +169,9 @@ GitHub Actions runs the backend suite on pushes and pull requests.
 │   ├── app/utils/               # File validation
 │   └── tests/                   # Unit and API integration tests
 ├── frontend/                    # Next.js application
-├── .github/workflows/ci.yml     # Backend test workflow
+├── eval/                        # RAG evaluation dataset, harness, and baseline
+├── .github/workflows/ci.yml     # Backend tests + offline eval validation
+├── .github/workflows/rag-eval.yml # Nightly/on-demand live RAG evaluation
 ├── docker-compose.yml           # Local API and Redis services
 └── README.md
 ```
@@ -142,14 +183,15 @@ GitHub Actions runs the backend suite on pushes and pull requests.
 - **Authentication:** validate Supabase JWT signature, issuer, audience, expiry, and allowed signing algorithm with JWKS keys.
 - **Chunking:** uploaded files use character chunks (1,000 characters with 200 overlap); raw text ingestion uses 250-word chunks with 50-word overlap.
 - **Retrieval:** embed the question, retrieve up to five matches from the tenant namespace, and pass their context to the LLM.
+- **Generation model:** `LLM_MODEL_NAME` is configurable (default `openai/gpt-oss-20b`; the previous `llama-3.1-8b-instant` was retired by Groq).
 - **Failure handling:** translate upstream vector, LLM, and rate-limit failures into API responses rather than returning provider internals.
 
 ## Performance & Reliability Highlights
 
-- **Low-Latency Retrieval:** Context-augmented prompt generation within ~400ms using Pinecone indexed vectors.
-- **Cost Reduction via Redis Caching:** 1-hour answer caching using tenant-scoped SHA-256 query hashes prevents repeated LLM generation for identical queries.
-- **Fail-Safe Ingestion:** Raw-text ingestion runs automated vector cleanup if an upsert fails mid-process, guaranteeing index integrity.
-- **Comprehensive Test Coverage:** 100% mocked offline pytest suite validating auth token verification, vector partitioning, and rate-limiting limits.
+- **Measured evaluation baseline:** synthetic 24-question dataset shows Recall@5 1.00, context precision@5 0.21, refusal accuracy 1.00, and 7.49 s p50 / 8.00 s p95 end-to-end latency; see [`eval/README.md`](eval/README.md).
+- **Tenant-isolated retrieval and caching:** Pinecone namespaces and Redis keys are bound to the verified tenant, with versioned cache invalidation on ingestion/deletion.
+- **Durable ingestion:** SQLite migration-backed document registry with status polling, retries, worker restart recovery, and reconciliation.
+- **Offline test suite:** pytest covers auth claims, input/error mapping, cache failures, ingestion state transitions, health checks, and evaluation metrics without provider calls.
 
 ## Roadmap
 

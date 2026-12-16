@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     REDIS_CONNECT_TIMEOUT_SECONDS: float = 2.0
     DOCUMENT_DB_PATH: str = "data/documents.db"
     HEALTH_CHECK_TIMEOUT_SECONDS: float = 2.0
+    LLM_MODEL_NAME: str = "openai/gpt-oss-20b"
     APP_VERSION: str = "1.0.0"
     GIT_COMMIT: str = "unknown"
 

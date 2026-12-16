@@ -65,3 +65,19 @@ async def test_different_tenants_use_different_namespaces(mock_pinecone_index):
     assert "tenant-1" in namespaces
     assert "tenant-2" in namespaces
     assert namespaces[0] != namespaces[1]
+
+
+def test_delete_all_user_data_is_idempotent_when_namespace_missing(
+    mock_pinecone_index,
+):
+    from pinecone.core.client.exceptions import NotFoundException
+
+    missing = NotFoundException.__new__(NotFoundException)
+    mock_pinecone_index.delete.side_effect = missing
+    svc = VectorStoreService(tenant_id="eval-tenant")
+
+    svc.delete_all_user_data()
+
+    mock_pinecone_index.delete.assert_called_once_with(
+        delete_all=True, namespace="eval-tenant"
+    )
