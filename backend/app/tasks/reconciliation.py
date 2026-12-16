@@ -8,6 +8,10 @@ from typing import TypedDict
 
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from app.repositories.documents import (
+    DocumentRepository,
+    DocumentStatus,
+)
 from app.services.vector_store import VectorStoreService
 
 logger = logging.getLogger(__name__)
@@ -37,6 +41,10 @@ class ReconciliationError(Exception):
     pass
 
 
+class RegistryReconciliationResult(ReconciliationResult, total=False):
+    interrupted_documents_failed: list[str]
+
+
 class VectorReconciliationService:
     def __init__(
         self,
@@ -58,6 +66,8 @@ class VectorReconciliationService:
         self,
         authoritative_document_ids: set[str],
         dry_run: bool = False,
+        *,
+        allow_empty_authoritative: bool = False,
     ) -> ReconciliationResult:
         if not authoritative_document_ids:
             logger.warning(
@@ -75,6 +85,27 @@ class VectorReconciliationService:
         )
 
         indexed_document_ids = await self._fetch_indexed_document_ids()
+
+        if (
+            not authoritative_document_ids
+            and indexed_document_ids
+            and not allow_empty_authoritative
+        ):
+            raise ReconciliationError(
+                "Aborting reconciliation: the authoritative document set is empty "
+                "while indexed vectors exist. Refusing to purge every document."
+            )
+
+        if not authoritative_document_ids and not indexed_document_ids:
+            return ReconciliationResult(
+                tenant_id=self.tenant_id,
+                orphaned_documents_removed=[],
+                orphaned_removal_failed=[],
+                orphaned_documents_would_remove=[],
+                missing_documents_flagged=[],
+                total_active_vectors_scanned=0,
+                status=ReconStatus.DRY_RUN if dry_run else ReconStatus.SUCCESS,
+            )
 
         orphaned_ids = indexed_document_ids - authoritative_document_ids
         missing_ids = authoritative_document_ids - indexed_document_ids
@@ -177,3 +208,98 @@ class VectorReconciliationService:
                 self.tenant_id,
             )
             await self.vector_store.delete_by_document_id_async(document_id)
+
+class DocumentReconciliationService:
+    """Reconcile the durable document registry with Pinecone vectors.
+
+    The registry is the source of truth for a tenant. Vectors belonging to
+    documents that are not `ready` are purged as orphans. Ready documents
+    whose vectors disappeared are marked `failed` so they can be retried or
+    removed. An empty ready set with non-empty vectors aborts instead of
+    deleting the whole namespace.
+    """
+
+    def __init__(
+        self,
+        repository: DocumentRepository,
+        vector_store: VectorStoreService,
+        *,
+        batch_size: int = _DEFAULT_BATCH_SIZE,
+        max_concurrent_deletes: int = _DEFAULT_MAX_CONCURRENT_DELETES,
+        page_size: int = _DEFAULT_PAGE_SIZE,
+    ) -> None:
+        self.repository = repository
+        self.vector_store = vector_store
+        self.batch_size = batch_size
+        self.max_concurrent_deletes = max_concurrent_deletes
+        self.page_size = page_size
+
+    async def reconcile_tenant(
+        self,
+        tenant_id: str,
+        *,
+        dry_run: bool = False,
+    ) -> RegistryReconciliationResult:
+        if tenant_id != self.vector_store.tenant_id:
+            raise ReconciliationError(
+                "Tenant mismatch between registry request and vector store."
+            )
+
+        records = await self.repository.list_for_tenant(tenant_id)
+        processing_ids = [
+            record.document_id
+            for record in records
+            if record.status == DocumentStatus.PROCESSING
+        ]
+
+        interrupted: list[str] = []
+        if processing_ids and not dry_run:
+            await self.repository.fail_all_processing(
+                "Ingestion interrupted before reconciliation.",
+                tenant_id=tenant_id,
+            )
+            interrupted = processing_ids
+
+        authoritative = {
+            record.document_id
+            for record in records
+            if record.status == DocumentStatus.READY
+        }
+
+        vector_service = VectorReconciliationService(
+            self.vector_store,
+            batch_size=self.batch_size,
+            max_concurrent_deletes=self.max_concurrent_deletes,
+            page_size=self.page_size,
+        )
+        result = await vector_service.reconcile_tenant(
+            authoritative,
+            dry_run=dry_run,
+            allow_empty_authoritative=bool(records),
+        )
+
+        flagged = list(result["missing_documents_flagged"])
+        if not dry_run:
+            newly_flagged: list[str] = []
+            for document_id in result["missing_documents_flagged"]:
+                updated = await self.repository.flag_ready_as_failed(
+                    tenant_id,
+                    document_id,
+                    "Vector data missing during reconciliation.",
+                )
+                if updated:
+                    newly_flagged.append(document_id)
+            flagged = newly_flagged
+
+        return RegistryReconciliationResult(
+            tenant_id=tenant_id,
+            orphaned_documents_removed=result["orphaned_documents_removed"],
+            orphaned_removal_failed=result["orphaned_removal_failed"],
+            orphaned_documents_would_remove=result[
+                "orphaned_documents_would_remove"
+            ],
+            missing_documents_flagged=flagged,
+            total_active_vectors_scanned=result["total_active_vectors_scanned"],
+            status=result["status"],
+            interrupted_documents_failed=interrupted,
+        )

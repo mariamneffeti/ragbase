@@ -11,7 +11,9 @@ with patch("tiktoken.get_encoding", return_value=_offline_tokenizer):
     from app.main import app
 from app.api.dependencies.auth import get_current_user
 from app.core.rate_limiter import RateLimiterService
+from app.repositories.documents import DocumentRepository
 from app.services.cache import AnswerCache, SingleFlight
+from app.tasks.ingestion_worker import DocumentIngestionWorker
 
 @pytest_asyncio.fixture
 async def fake_redis():
@@ -21,7 +23,7 @@ async def _fake_get_current_user():
     return {"sub": "user-1", "tenant_id": "tenant-1"}
 
 @pytest_asyncio.fixture
-async def client(fake_redis):
+async def client(fake_redis, tmp_path):
     app.state.redis = fake_redis
     app.state.rate_limiter = RateLimiterService(redis_client=fake_redis)
     llm_mock = MagicMock()
@@ -33,16 +35,28 @@ async def client(fake_redis):
         model="test-model",
         prompt_version="test-prompt",
     )
+    repository = DocumentRepository(tmp_path / "documents.db")
+    await repository.initialize()
+    worker = DocumentIngestionWorker(repository, app.state.answer_cache)
+    await worker.start()
+    app.state.document_repository = repository
+    app.state.ingestion_worker = worker
     app.dependency_overrides[get_current_user] = _fake_get_current_user
+    healthy_pinecone_index = MagicMock()
+    healthy_pinecone_index.describe_index_stats.return_value = MagicMock()
     try:
         with patch.object(
             app.state.rate_limiter, "check_rate_limit", new_callable=AsyncMock
-        ) as mock_check:
+        ) as mock_check, patch(
+            "app.services.vector_store._get_index",
+            return_value=healthy_pinecone_index,
+        ):
             mock_check.return_value = None
             transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://test") as ac:
                 yield ac
     finally:
+        await worker.stop()
         app.dependency_overrides.pop(get_current_user, None)
 
 @pytest.fixture

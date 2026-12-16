@@ -32,7 +32,7 @@ export default function FileUpload({ onSuccess }: { onSuccess?: () => void }) {
           const errorData = await res.json();
           throw new Error(errorData.detail || "Upload failed");
         }
-        toast.success("File uploaded successfully!");
+        toast.success("File uploaded — processing started");
         onSuccess?.();
       } catch (err: any) {
         toast.error(err.message);

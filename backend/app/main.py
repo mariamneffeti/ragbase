@@ -12,13 +12,16 @@ import redis.asyncio as aioredis
 from app.api.v1 import chat, documents
 from app.core.config import settings
 from app.core.request_limits import RequestBodyLimitMiddleware
+from app.repositories.documents import DocumentRepository
 from app.services.cache import AnswerCache, SingleFlight
+from app.services.health import collect_readiness
 from app.services.llm import (
     LLM_MODEL_NAME,
     LLM_PROMPT_VERSION,
     LLMService,
     LLMServiceError,
 )
+from app.tasks.ingestion_worker import DocumentIngestionWorker
 from app.utils.file_validator import FileValidationError
 from app.core.rate_limiter import (
     RateLimitExceededError,
@@ -56,6 +59,15 @@ async def lifespan(app: FastAPI):
             model=LLM_MODEL_NAME,
             prompt_version=LLM_PROMPT_VERSION,
         )
+        repository = DocumentRepository(settings.DOCUMENT_DB_PATH)
+        await repository.initialize()
+        app.state.document_repository = repository
+        worker = DocumentIngestionWorker(
+            repository,
+            app.state.answer_cache,
+        )
+        await worker.start()
+        app.state.ingestion_worker = worker
     except Exception as exc:
         logger.critical(
             "Startup aborted — service initialization failed: %s", exc, exc_info=True
@@ -66,6 +78,10 @@ async def lifespan(app: FastAPI):
     yield
 
     logger.info("Shutting down — releasing resources...")
+    try:
+        await app.state.ingestion_worker.stop()
+    except Exception:
+        logger.exception("Failed to stop document ingestion worker cleanly.")
     await app.state.rate_limiter.close()
     if redis_client is not None:
         await redis_client.aclose()
@@ -79,7 +95,7 @@ assert "*" not in settings.ALLOWED_ORIGINS, (
 app = FastAPI(
     title="Enterprise Multi-Tenant RAG API",
     description="Secure, isolated document ingestion and context-grounded LLM inference.",
-    version="1.0.0",
+    version=settings.APP_VERSION,
     lifespan=lifespan,
     docs_url="/docs" if settings.DEBUG else None,
     redoc_url="/redoc" if settings.DEBUG else None,
@@ -209,17 +225,29 @@ async def unhandled_exception_handler(
 app.include_router(documents.router, prefix="/api/v1")
 app.include_router(chat.router, prefix="/api/v1")
 
-@app.get("/health", tags=["Telemetry"])
-async def health_check(request: Request) -> JSONResponse:
-    try:
-        await request.app.state.redis.ping()
-    except Exception:
-        logger.error("Health check failed — Redis unreachable", exc_info=True)
-        return JSONResponse(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            content={"status": "degraded", "redis": "unreachable"},
-        )
+def _service_metadata() -> dict[str, str]:
+    return {
+        "version": settings.APP_VERSION,
+        "commit": settings.GIT_COMMIT,
+    }
+
+
+@app.get("/live", tags=["Telemetry"])
+async def liveness_check() -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_200_OK,
-        content={"status": "ok", "redis": "ok"},
+        content={"status": "ok", **_service_metadata()},
     )
+
+
+@app.get("/health", tags=["Telemetry"])
+@app.get("/ready", tags=["Telemetry"])
+async def readiness_check(request: Request) -> JSONResponse:
+    dependency_status = await collect_readiness(request.app.state.redis)
+    content = {**dependency_status, **_service_metadata()}
+    if dependency_status["status"] != "ok":
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=content,
+        )
+    return JSONResponse(status_code=status.HTTP_200_OK, content=content)

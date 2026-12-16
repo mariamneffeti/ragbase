@@ -23,7 +23,7 @@ RagBase has a credible security skeleton and a clean module layout, but the RAG 
 | Error handling | 3 | Custom exceptions and generic client errors, but inconsistent status codes and unhandled paths remain (P1.4 pending). |
 | Testing | 2 → 3 (post-P1.1) | 32 passing tests at audit time; P1.1 added 17 cache lifecycle/failure tests, for 49 total. Key external services are still mocked. |
 | Observability | 1 | Basic text logging only. No metrics, tracing, token/cost tracking, or retrieval-score logging. |
-| Production readiness | 2 | Non-root Docker image is good; the Docker healthcheck is broken; no deployment pipeline or monitoring. |
+| Production readiness | 2 | Non-root Docker image is good; health/readiness fixed in P1.3; no deployment pipeline or monitoring. |
 | Documentation accuracy | 2 | README is partly honest, but `ARCHITECTURE.md` describes many features that do not exist. |
 | Portfolio readiness | 3 | Good security story and full-stack scope; needs evidence of quality, reliability, and evaluation. |
 
@@ -90,16 +90,19 @@ P1.1 was implemented after the audit snapshot. The original findings below are r
 | Redis answer cache | ✅ (P1.1) | Versioned service at `backend/app/services/cache.py`; wired in `chat.py`; invalidation in `documents.py` |
 | Cache versioning, invalidation, stampede control | ✅ (P1.1) | `cache.py`: corpus/model/prompt-versioned keys, `invalidate`, `SingleFlight`; tests in `tests/unit/test_cache.py`, `tests/integration/test_cache_lifecycle.py` |
 | Groq RAG generation | ✅ (code), ❓ (live) | `backend/app/services/llm.py:52-104` |
-| Rollback on ingestion failure | 🟡 | `ingestion.py:88-104`, `documents.py:141-162` |
-| Document listing and deletion | ✅ (code), 🟡 (tests) | `documents.py:165-233`, `:269-322` |
-| Reconciliation service | 🟡 (dead code) | `backend/app/tasks/reconciliation.py:40-179`; not referenced by any router or startup path |
+| Rollback on ingestion failure | ✅ | `ingestion.py`, `ingestion_worker.py` (document-scoped cleanup + failed status) |
+| Document registry and status machine | ✅ (P1.2) | SQLite registry + migrations (`backend/migrations/`, `backend/app/repositories/documents.py`); `pending -> processing -> ready/failed` |
+| Durable ingestion worker / queue | ✅ (P1.2) | `backend/app/tasks/ingestion_worker.py`, started in `main.py` lifespan; pending restart recovery and failed interrupt marking |
+| Document listing and deletion | ✅ (code), 🟡 (tests) | Registry-backed listing + status/retry routes in `documents.py`; legacy Pinecone fallback; deletion removes registry + vectors |
+| Reconciliation service | ✅ (P1.2) | `backend/app/tasks/reconciliation.py`; wired via `POST /api/v1/documents/reconcile` and `python -m app.cli.reconcile` |
 | RAG evaluation | ❌ | No evaluation directory, dataset, metrics, or scripts |
 | Citations/source attribution | ❌ | `ChatQueryResponse` contains only `answer` (`chat.py:26-27`) |
 | Observability/metrics/tracing | ❌ | No Prometheus, OpenTelemetry, Langfuse, Sentry, or structured logging |
-| Supabase Postgres document table/RLS/storage | 📄 | Described in `ARCHITECTURE.md:121-145`, absent from source |
-| Background/async ingestion queue | ❌ | Ingestion runs inside the request (`documents.py:260`) |
+| Supabase Postgres document table/RLS/storage | 📄 | Described in `ARCHITECTURE.md:121-145`; replaced by local SQLite registry (`DOCUMENT_DB_PATH`) for P1.2 |
+| Background/async ingestion queue | ✅ (P1.2) | `backend/app/tasks/ingestion_worker.py`; uploads return `pending` and process asynchronously |
 | Token streaming | ❌ | README says roadmap (`README.md:29`); frontend fakes typing (`frontend/app/chat/page.tsx:57-72`) |
-| Docker healthcheck | ❌ (broken) | `backend/Dockerfile:39-40` uses `curl`, but `curl` is installed only in the builder stage (`:14-18`) and not copied to the final image |
+| Docker healthcheck | ✅ (P1.3) | Python-based `app.healthcheck` probes `/live`; no `curl` dependency in final image (`backend/Dockerfile`) |
+| Liveness/readiness and dependency checks | ✅ (P1.3) | `/live` is process-only; `/ready` and `/health` check Redis, Pinecone connectivity, and Groq configuration with bounded timeouts; include version/commit |
 
 ### Commands Executed
 
@@ -112,6 +115,10 @@ P1.1 was implemented after the audit snapshot. The original findings below are r
 | Local ASGI probe with mocked vector store, `POST /api/v1/chat/query` with `{"message":"   "}` | Returned **500** (`ValueError` from `embed_query` is not caught) |
 | `cd backend; .venv\Scripts\python.exe -m pytest -q` (post-P1.1) | **49 passed, 1 warning in 1.25s** |
 | `cd backend; .venv\Scripts\python.exe -m compileall -q app` (post-P1.1) | Passed |
+| `cd backend; .venv\Scripts\python.exe -m pytest -q` (post-P1.2) | **57 passed, 1 warning in 8.12s** |
+| `cd backend; .venv\Scripts\python.exe -m compileall -q app tests` (post-P1.2) | Passed |
+| `cd backend; .venv\Scripts\python.exe -m pytest -q` (post-P1.3) | **65 passed, 1 warning in 3.27s** |
+| `cd backend; .venv\Scripts\python.exe -m compileall -q app tests` (post-P1.3) | Passed |
 
 ---
 
@@ -126,13 +133,13 @@ The implementation is real in the places that matter for a basic demo:
 - The client-supplied `X-Tenant-ID` header is not used for tenant selection. The frontend still sends it, but the backend ignores it for identity. A test explicitly verifies this (`tests/integration/test_portfolio_coverage.py:91-108`).
 - Uploads pass through layered validation: extension, declared MIME, inferred MIME, magic bytes, UTF-8/text safety, and size (`file_validator.py:102-276`).
 - The rate limiter is a real atomic Redis Lua sliding-window implementation with hashed tenant/endpoint keys (`rate_limiter.py:12-34`, `:73-77`).
-- The test suite is small but real, offline, and fast: 49 tests now pass without provider keys (32 at audit time).
+- The test suite is small but real, offline, and fast: 65 tests now pass without provider keys (32 at audit time).
 - The Docker image uses a multi-stage build and a non-root user (`Dockerfile:9-10`, `:34`).
 
 The project also has several gaps that a senior reviewer would notice quickly:
 
 1. **No RAG evaluation.** There is no dataset, no Recall@K, no MRR, no faithfulness check, no regression gate. The README benchmark table is all “TBD” (`README.md:151-158`).
-2. **No durable ingestion.** Upload and text ingestion process synchronously inside the HTTP request. If the process dies after embeddings are generated but before/during upsert, partial vectors remain and there is no document status or reconciliation endpoint. The reconciliation service exists but is not wired (`reconciliation.py:40-179`; no import outside the file).
+2. ~~**No durable ingestion.**~~ **✅ Resolved (P1.2):** uploads and text ingestion are tracked in a durable SQLite document registry (`pending -> processing -> ready/failed`) with a persistent worker queue, restart recovery, retry, and registry-aware reconciliation CLI/endpoint. Legacy documents without registry rows remain readable/deleteable as a migration fallback.
 3. **Cache correctness is weak.** Answers are cached for one hour by tenant + question hash, but the cache is not invalidated on upload, ingest, or delete. A cached fallback (“I cannot find sufficient documentation…”) can be served for an hour after documents are added. A deleted document’s content can remain in cached answers for an hour. **✅ Resolved (P1.1):** keys are corpus/model/prompt-versioned, mutations rotate the corpus version, fallbacks are not cached, and cache failures degrade to misses/no-ops.
 4. **Grounding is not enforced.** Retrieval always returns top-5 with no similarity threshold. There are no citations, no source IDs in the prompt, no confidence score, and no programmatic check that the answer is supported by the retrieved context. A document can contain indirect prompt injection; only the chunk text is sanitized against the delimiter, not the title (`llm.py:106-123`).
 5. **Observability is nearly absent.** Logs are plain text, tenant is logged from the client-controlled header in exception handlers (`main.py:89-90`), and there are no request IDs, metrics, token counts, cost tracking, retrieval scores, or traces.
@@ -144,17 +151,17 @@ The project also has several gaps that a senior reviewer would notice quickly:
 | Rank | Risk | Why it matters |
 |---:|---|---|
 | 1 | ~~Stale/deleted data served from cache~~ **✅ Resolved (P1.1)** | Versioned keys and mutation invalidation make old entries unreachable; fallbacks are not cached. |
-| 2 | Non-durable ingestion and no document registry | No source of truth, no status, no recovery, orphan vectors after crashes. |
+| 2 | ~~Non-durable ingestion and no document registry~~ **✅ Resolved (P1.2)** | Durable SQLite registry, status machine, background worker, retry, and reconciliation. |
 | 3 | No retrieval/generation evaluation | There is no evidence the RAG system works beyond a demo; cannot defend quality claims. |
 | 4 | No citations/grounding enforcement | Users cannot verify answers; hallucination risk is unquantified. |
 | 5 | ~~Redis/cache failure handling and request timeouts~~ **✅ Resolved for cache (P1.1)** | Cache read/write errors degrade; Redis socket/connect timeouts added. A total Redis outage still fails at the rate limiter. |
-| 6 | Broken Docker healthcheck and weak readiness | Orchestrators will mark the container unhealthy even when the app works. |
+| 6 | ~~Broken Docker healthcheck and weak readiness~~ **✅ Resolved (P1.3)** | Python-based container healthcheck probes `/live`; `/ready`/`/health` check Redis/Pinecone/Groq and expose version/commit. |
 | 7 | Documentation/code divergence | Hurts interview credibility more than missing features do. |
 
 **Five first moves** (detailed in Section 12):
 
 1. Fix cache lifecycle and failure handling. **✅ Completed (P1.1).**
-2. Add a durable document registry, ingestion status, and wire reconciliation.
+2. Add a durable document registry, ingestion status, and wire reconciliation. **✅ Completed (P1.2).**
 3. Build a small RAG evaluation harness and record a baseline.
 4. Add citations, a similarity threshold, and reranking.
 5. Add structured observability and expand tests around auth, cache, tenant isolation, and partial failures.
@@ -1630,7 +1637,7 @@ These questions are derived from the actual implementation. They are not answere
 **Basic**
 1. What do the 49 tests cover, and what do they mock?
 2. Why does the test suite not need provider keys?
-3. What does the Docker healthcheck do, and why is it currently broken?
+3. What does the Docker healthcheck do now, and why was the old one broken?
 
 **Intermediate**
 1. How would you test JWT verification without a live Supabase project?
@@ -1700,30 +1707,47 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
   - Full suite: **49 passed, 1 warning in 1.25s**; `compileall` passed.
 - **Remaining:** Single-flight is process-local; a total Redis outage still fails at the fail-closed rate limiter; cache metrics and `maxmemory`/eviction policy are open.
 
-#### P1.2 Add a durable document registry, ingestion status, and reconciliation
+#### P1.2 Add a durable document registry, ingestion status, and reconciliation — ✅ Implemented (2026-12-16)
 
-- **Why:** There is no source of truth for documents, no status, no retry, and no way to recover from partial ingestion. This blocks production credibility and makes updates/deletion/audit impossible.
-- **What is missing:** A `documents` table (Postgres/Supabase or equivalent) with `id`, `tenant_id`, `filename`, `title`, `content_hash`, `status`, `chunk_count`, `error`, `created_at`, `updated_at`; a worker/queue; an ingestion state machine (`pending -> processing -> ready/failed`); an endpoint/CLI to reconcile Pinecone against the registry.
-- **Files:** new `backend/app/db/` or `backend/app/repositories/documents.py`, new migrations, `backend/app/tasks/ingestion.py`, `backend/app/tasks/reconciliation.py`, `backend/app/api/v1/documents.py`, `frontend/components/document-list.tsx`.
+- **Why:** There was no source of truth for documents, no status, no retry, and no way to recover from partial ingestion. This blocked production credibility and made updates/deletion/audit impossible.
+- **What was missing:** A `documents` table (Postgres/Supabase or equivalent) with `id`, `tenant_id`, `filename`, `title`, `content_hash`, `status`, `chunk_count`, `error`, `created_at`, `updated_at`; a worker/queue; an ingestion state machine (`pending -> processing -> ready/failed`); an endpoint/CLI to reconcile Pinecone against the registry.
+- **Implemented:**
+  - SQLite-backed durable registry with versioned SQL migrations (`backend/migrations/001_create_documents.sql`), schema fields including `id`, `tenant_id`, `filename`, `title`, `content_hash`, `status`, `chunk_count`, `error`, `created_at`, `updated_at`, plus source/content/attempt metadata for restart-safe queueing (`backend/app/repositories/documents.py`).
+  - `DocumentIngestionWorker` persistent queue with `pending -> processing -> ready/failed` atomic transitions, document-scoped vector cleanup on failure, startup marking of interrupted `processing` rows as `failed`, pending-row requeue on restart, and cache invalidation (`backend/app/tasks/ingestion_worker.py`).
+  - Upload returns `pending` and is processed asynchronously; text ingest records the same state machine synchronously; status polling routes `GET /api/v1/documents/{id}`, `GET /api/v1/documents/{id}/status`, `GET /api/v1/documents/status/{id}`; retry route `POST /api/v1/documents/{id}/retry`; registry-backed listing with legacy Pinecone fallback (`backend/app/api/v1/documents.py`).
+  - Registry-aware reconciliation purges vectors for non-ready/failed/pending/stale documents, flags ready documents with missing vectors as failed, and aborts when the authoritative ready set is empty while vectors exist; exposed via `POST /api/v1/documents/reconcile?dry_run=...` and `python -m app.cli.reconcile --tenant-id ... [--dry-run]` (`backend/app/tasks/reconciliation.py`, `backend/app/cli/reconcile.py`).
+  - Frontend document list polls `pending`/`processing` documents, shows status, and shows failure error text (`frontend/components/document-list.tsx`).
+- **Files:** `backend/migrations/001_create_documents.sql` (new), `backend/app/repositories/documents.py` (new), `backend/app/tasks/ingestion_worker.py` (new), `backend/app/cli/reconcile.py` (new), `backend/app/tasks/ingestion.py`, `backend/app/tasks/reconciliation.py`, `backend/app/api/v1/documents.py`, `backend/app/main.py`, `backend/app/core/config.py`, `backend/.env.example`, `backend/tests/conftest.py`, `backend/tests/integration/test_document_registry.py` (new), `frontend/components/document-list.tsx`, `frontend/components/file-upload.tsx`.
 - **Difficulty:** Hard.
 - **Benefit:** Reliability, observability, retries, updates, deletion, auditability, and a real architecture story.
-- **Verification:**
-  - Kill the process mid-ingestion; restart; reconciliation marks/cleans the document.
-  - Upload, poll status, assert `ready`; force a failure, assert `failed` with an error.
-  - Delete a document; assert registry and vectors are gone; reconciliation reports zero orphans.
-  - Test empty authoritative set aborts reconciliation rather than deleting everything.
+- **Verification (completed):**
+  - Crash/restart recovery: document left in `processing` is marked `failed` on restart; reconciliation removes its orphaned vectors (`test_crashed_processing_document_is_failed_and_orphans_reconciled`, `test_reconciliation_fails_in_flight_processing_and_purges_vectors`).
+  - Upload/poll status transitions to `ready`; forced upsert failure transitions to `failed` with a stored error; retry returns `pending` and reaches `ready` (`test_upload_polls_from_pending_to_ready`, `test_forced_ingestion_failure_marks_document_failed_with_error`, `test_failed_document_can_be_retried`).
+  - Delete removes registry row and vectors; reconciliation reports zero orphans (`test_delete_removes_registry_and_vectors_then_reconciles_zero_orphans`).
+  - Empty authoritative set aborts reconciliation without deleting vectors (`test_empty_authoritative_set_aborts_reconciliation`).
+  - Ready document with missing vectors is flagged failed (`test_reconciliation_flags_ready_document_with_missing_vectors`).
+  - Full suite: **57 passed, 1 warning in 8.12s**; `compileall` passed.
+- **Remaining:** Registry storage is local SQLite (single-process queue; multi-instance workers need a shared database/queue and locking). Reconciliation currently marks all in-flight processing rows for the tenant failed, so it should be scheduled outside active ingestion windows. Live Pinecone/Docker verification remains unavailable in this environment.
 
-#### P1.3 Fix health/readiness and Docker healthcheck
+#### P1.3 Fix health/readiness and Docker healthcheck — ✅ Implemented (2026-12-16)
 
-- **Why:** The Docker healthcheck is broken by construction. A deployment platform will mark the container unhealthy even when it works. `/health` also reports healthy when Pinecone/Groq are misconfigured.
-- **What is missing:** `curl` in the final image or a Python-based healthcheck; `/live` vs `/ready`; dependency checks for Redis, Pinecone, and optionally Groq; version/commit info.
-- **Files:** `backend/Dockerfile`, `backend/app/main.py`, `docker-compose.yml`, `tests/integration/test_health.py`.
+- **Why:** The Docker healthcheck was broken by construction. A deployment platform would mark the container unhealthy even when it works. `/health` also reported healthy when Pinecone/Groq were misconfigured.
+- **What was missing:** `curl` in the final image or a Python-based healthcheck; `/live` vs `/ready`; dependency checks for Redis, Pinecone, and optionally Groq; version/commit info.
+- **Implemented:**
+  - Added Python healthcheck module `backend/app/healthcheck.py` probing `/live` with `urllib` (no `curl` dependency). Dockerfile and Compose now use `python -m app.healthcheck`.
+  - Added `/live` liveness endpoint that always returns `200` with version/commit metadata and no external dependency checks.
+  - Split readiness onto `/ready` and kept `/health` as a compatibility alias. It checks Redis ping, Pinecone connectivity via `describe_index_stats()`, and Groq configuration with bounded `HEALTH_CHECK_TIMEOUT_SECONDS` timeouts, returning `503` with per-dependency status when degraded.
+  - Added `APP_VERSION`, `GIT_COMMIT`, and `HEALTH_CHECK_TIMEOUT_SECONDS` settings; Docker build arg / Compose env pass commit metadata.
+- **Files:** `backend/app/healthcheck.py` (new), `backend/app/services/health.py` (new), `backend/app/main.py`, `backend/app/core/config.py`, `backend/Dockerfile`, `docker-compose.yml`, `backend/.env.example`, `backend/tests/conftest.py`, `backend/tests/integration/test_health.py`.
 - **Difficulty:** Easy.
 - **Benefit:** Correct orchestration, faster incident detection, credible deployment.
-- **Verification:**
-  - `docker build` and `docker run`; assert `healthy`.
-  - Stop Redis; assert `/ready` returns 503 while `/live` returns 200.
-  - Misconfigure Pinecone; assert readiness fails or reports degraded.
+- **Verification (completed):**
+  - Healthcheck module probes `http://127.0.0.1:$PORT/live` and exits nonzero on failure (`test_healthcheck_module_probes_live_endpoint`, `test_healthcheck_module_returns_nonzero_on_failure`).
+  - Stopping Redis makes `/ready` return `503` (`redis: unreachable`) while `/live` still returns `200` (`test_ready_returns_503_while_live_stays_200_when_redis_down`, `test_live_ok_when_dependencies_are_down`).
+  - Pinecone unavailable or unconfigured key degrades readiness with `503`; missing Groq key also degrades readiness (`test_ready_degraded_when_pinecone_unavailable`, `test_ready_degraded_when_pinecone_misconfigured`, `test_ready_degraded_when_groq_misconfigured`).
+  - Health responses include version/commit metadata (`test_health_ok`).
+  - Full suite: **65 passed, 1 warning in 3.27s**; `compileall` passed.
+- **Remaining:** Docker daemon was unavailable in this environment, so `docker build` / `docker run` health status could not be executed live. Readiness probes contact Pinecone on each call (bounded by timeout); deployment checks should continue to use `/ready` while Docker liveness uses `/live`.
 
 #### P1.4 Harden input validation and error mapping
 
@@ -1898,7 +1922,7 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
 
 | Phase | Work | Outcome |
 |---|---|---|
-| 1 (1–2 days) | P1.3 healthcheck, P1.4 validation/error mapping, P1.1 cache correctness | Immediate reliability/correctness wins; easy to demo. |
+| 1 (1–2 days) | P1.3 healthcheck ~~(done)~~, P1.4 validation/error mapping, P1.1 cache correctness (done) | Immediate reliability/correctness wins; easy to demo. |
 | 2 (3–5 days) | P1.2 registry/status/reconciliation, P1.6 deletion/audit | Durable ingestion and real data lifecycle. |
 | 3 (3–5 days) | P1.5 evaluation harness + baseline | Credible RAG evidence; foundation for tuning. |
 | 4 (3–5 days) | P2.1 threshold/filters, P2.2 rerank, P2.3 citations | Measurable quality improvement; strong demo. |
@@ -1925,20 +1949,20 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
 3. **Layered file validation.** Extension, declared MIME, inferred MIME, magic bytes, text safety, and size are all validated. This is above average for a portfolio project.
 4. **Atomic rate limiting.** The Lua sliding-window limiter with hashed keys and `Retry-After` is well done. It shows real Redis/concurrency thinking.
 5. **Error translation and non-root Docker.** Provider errors are mapped to generic client responses; the Docker image runs as a non-root user and uses a multi-stage build.
-6. **A real, fast, offline test baseline.** 49 tests now pass in ~1.25 seconds (32 in 0.60 seconds at audit time) with fakeredis and mocks. The project is testable without provider keys.
+6. **A real, fast, offline test baseline.** 65 tests now pass in ~4 seconds (32 in 0.60 seconds at audit time) with fakeredis and mocks. The project is testable without provider keys.
 7. **Honest README caveats.** README admits no streaming and no direct Postgres access, and leaves benchmark numbers TBD. That honesty is valuable—but it is undercut by `ARCHITECTURE.md`.
 
 ### 13.2 Most important weaknesses
 
 1. **No RAG evaluation or quality evidence.** There is no dataset, no Recall@K/MRR, no faithfulness, no citations, and no regression gate. The project cannot currently prove its core value.
-2. **No durable ingestion or document registry.** Pinecone is the only source of truth. Crashes leave partial vectors; there is no status, retry, update, or reconciliation endpoint.
+2. ~~**No durable ingestion or document registry.**~~ **✅ Resolved (P1.2):** SQLite registry, durable worker queue, status machine, retry, and reconciliation endpoint/CLI. Pinecone remains the vector store; registry is the document source of truth.
 3. **Cache correctness.** ✅ Resolved by P1.1: versioned keys, mutation invalidation, no fallback caching, and best-effort Redis handling. Remaining: single-flight is process-local; no cache metrics or eviction policy.
 4. **Weak grounding.** No threshold, no rerank, no citations, no entailment check, and a prompt that does not clearly treat documents as untrusted data.
 5. **No observability.** No structured logs, request IDs, metrics, traces, token/cost tracking, or retrieval-score logging.
 6. **Documentation overclaims.** Supabase tables/RLS/storage, background tasks, streaming, chat history, filters, reconciliation endpoint, and OpenAI embeddings are described but not implemented.
 7. **Testing gaps.** No real JWT tests, no real Lua limiter test, no delete-isolation test, no RAG evaluation. P1.1 added cache invalidation/failure coverage.
 8. **Scalability issues.** Listing is O(N) with per-document fetches; deletes are unbounded; ingestion is inline; threadpool saturation is possible.
-9. **Operational issues.** Broken Docker healthcheck, weak readiness, no frontend/Docker/security CI, old dependencies, no scanner.
+9. **Operational issues.** Docker healthcheck/readiness fixed in P1.3, but there is still no frontend/Docker/security CI, old dependencies, and no scanner.
 
 ### 13.3 What would prevent production readiness
 
@@ -1949,13 +1973,13 @@ The roadmap is ordered by **correctness/security/reliability first**, then **RAG
 - No explicit timeouts/retries for Pinecone and Groq; Redis timeouts were added in P1.1; no graceful shutdown for ingestion.
 - No RBAC/quotas/audit logs for multi-user tenants.
 - No prompt-injection/parser-hardening story.
-- Broken healthcheck and incomplete CI/CD.
+- CI/CD gaps and live Docker build verification (healthcheck itself fixed in P1.3).
 - Documentation that does not match the system.
 
 ### 13.4 The most valuable improvements (P1.1 completed; remaining prioritized)
 
 1. **~~Fix cache correctness and failure handling~~ (P1.1 — ✅ completed 2026-12-14).** Versioned keys, mutation invalidation, fallback exclusion, best-effort Redis handling, timeouts, and process-local single-flight are implemented and tested.
-2. **Add a durable document registry, status, and reconciliation** (P1.2). It unlocks reliability, updates, deletion, audit, and a credible architecture.
+2. **Add a durable document registry, status, and reconciliation** (P1.2). **✅ Completed:** unlocks reliability, updates, deletion, audit, and a credible architecture.
 3. **Build the RAG evaluation harness and publish a baseline** (P1.5). It turns “I built RAG” into “I measured and improved RAG.”
 4. **Add citations plus a similarity threshold and reranking** (P2.1–P2.3). It directly improves grounding and gives users verifiable answers.
 5. **Add observability and expand tests** (P2.6–P2.7). It makes the system debuggable and gives you evidence for interviews.

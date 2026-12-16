@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     # hold a request open indefinitely.
     REDIS_SOCKET_TIMEOUT_SECONDS: float = 2.0
     REDIS_CONNECT_TIMEOUT_SECONDS: float = 2.0
+    DOCUMENT_DB_PATH: str = "data/documents.db"
+    HEALTH_CHECK_TIMEOUT_SECONDS: float = 2.0
+    APP_VERSION: str = "1.0.0"
+    GIT_COMMIT: str = "unknown"
 
     @model_validator(mode="after")
     def check_production_safety(self):

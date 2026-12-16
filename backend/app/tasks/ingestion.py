@@ -40,6 +40,28 @@ class IngestionError(Exception):
     pass
 
 
+def split_into_chunks(
+    text: str, chunk_size: int = 250, overlap: int = 50
+) -> list[str]:
+    if overlap >= chunk_size:
+        raise ValueError(
+            f"overlap ({overlap}) must be strictly less than chunk_size ({chunk_size})."
+        )
+
+    words = text.split()
+    if not words:
+        return []
+
+    chunks: list[str] = []
+    step = chunk_size - overlap
+    i = 0
+    while i < len(words):
+        chunk = " ".join(words[i : i + chunk_size])
+        chunks.append(chunk)
+        i += step
+    return chunks
+
+
 class DocumentIngestionService:
     def __init__(
         self,
@@ -59,6 +81,7 @@ class DocumentIngestionService:
         self,
         file: UploadFile,
         document_id: str,
+        title: str | None = None,
     ) -> IngestionResult:
         await self.validator.validate(file)
 
@@ -85,23 +108,15 @@ class DocumentIngestionService:
                 functools.partial(self._chunk_text, raw_text)
             )
 
-            try:
-                await self.vector_store.upsert_document_chunks(
-                    document_id=document_id,
-                    chunks=chunks,
-                    metadata_template={"filename": filename},
-                )
-            except Exception as exc:
-                try:
-                    await self.vector_store.delete_by_document_id_async(document_id)
-                except Exception:
-                    logger.critical(
-                        "Partial vector cleanup failed | tenant=%s doc_id=%s",
-                        tenant_id,
-                        document_id,
-                        exc_info=True,
-                    )
-                raise IngestionError("Could not save document vectors.") from exc
+            metadata_template: dict[str, Any] = {"filename": filename}
+            if title:
+                metadata_template["title"] = title
+
+            await self._save_chunks(
+                document_id=document_id,
+                chunks=chunks,
+                metadata_template=metadata_template,
+            )
 
             logger.info(
                 "Ingestion complete | tenant=%s doc_id=%s chunks=%d chars=%d",
@@ -130,6 +145,105 @@ class DocumentIngestionService:
                 exc_info=True,
             )
             raise IngestionError(f"Ingestion pipeline failed: {exc}") from exc
+
+    async def ingest_text(
+        self,
+        document_id: str,
+        title: str,
+        content: str,
+    ) -> IngestionResult:
+        """Chunk, embed and upsert raw text through the same failure path as uploads."""
+        tenant_id = self.vector_store.tenant_id
+        try:
+            chunks = split_into_chunks(content, chunk_size=250, overlap=50)
+            if not chunks:
+                raise IngestionError("Content could not be parsed into chunks.")
+
+            embeddings = await anyio.to_thread.run_sync(
+                self.vector_store.embed_passages, chunks
+            )
+            if len(embeddings) != len(chunks):
+                raise IngestionError(
+                    "Embedding provider returned an unexpected number of results."
+                )
+
+            vectors: list[dict[str, Any]] = [
+                {
+                    "id": f"{document_id}#chunk_{i}",
+                    "values": embedding,
+                    "metadata": {
+                        "document_id": document_id,
+                        "title": title,
+                        "text": chunk,
+                        "chunk_index": i,
+                    },
+                }
+                for i, (chunk, embedding) in enumerate(zip(chunks, embeddings))
+            ]
+            try:
+                await anyio.to_thread.run_sync(
+                    functools.partial(
+                        self.vector_store.upsert_documents, vectors, 100
+                    )
+                )
+            except Exception as exc:
+                try:
+                    await anyio.to_thread.run_sync(
+                        self.vector_store.delete_documents,
+                        [vector["id"] for vector in vectors],
+                    )
+                except Exception:
+                    logger.critical(
+                        "Partial vector cleanup failed | tenant=%s doc_id=%s",
+                        tenant_id,
+                        document_id,
+                        exc_info=True,
+                    )
+                raise IngestionError("Could not save document vectors.") from exc
+
+            return IngestionResult(
+                document_id=document_id,
+                tenant_id=tenant_id,
+                total_chunks=len(chunks),
+                total_characters=len(content),
+                status="success",
+            )
+        except IngestionError:
+            raise
+        except Exception as exc:
+            logger.error(
+                "Text ingestion failure | tenant=%s doc_id=%s error=%s",
+                tenant_id,
+                document_id,
+                exc,
+                exc_info=True,
+            )
+            raise IngestionError(f"Ingestion pipeline failed: {exc}") from exc
+
+    async def _save_chunks(
+        self,
+        document_id: str,
+        chunks: list[str],
+        metadata_template: dict[str, Any] | None = None,
+    ) -> None:
+        tenant_id = self.vector_store.tenant_id
+        try:
+            await self.vector_store.upsert_document_chunks(
+                document_id=document_id,
+                chunks=chunks,
+                metadata_template=metadata_template,
+            )
+        except Exception as exc:
+            try:
+                await self.vector_store.delete_by_document_id_async(document_id)
+            except Exception:
+                logger.critical(
+                    "Partial vector cleanup failed | tenant=%s doc_id=%s",
+                    tenant_id,
+                    document_id,
+                    exc_info=True,
+                )
+            raise IngestionError("Could not save document vectors.") from exc
 
     def _extract_text(
         self,

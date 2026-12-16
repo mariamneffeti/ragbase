@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSupabase } from "@/components/providers";
 import { apiUrl } from "@/lib/utils";
 import { toast } from "sonner";
@@ -9,6 +9,9 @@ interface Document {
   document_id: string;
   title: string;
   chunk_count: number;
+  filename?: string | null;
+  status?: string;
+  error?: string | null;
 }
 
 export default function DocumentList() {
@@ -17,7 +20,7 @@ export default function DocumentList() {
   const [loading, setLoading] = useState(true);
   const tenantId = user?.app_metadata?.tenant_id || "default-tenant";
 
-  const fetchDocs = async () => {
+  const fetchDocs = useCallback(async (silent = false) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch(
@@ -28,15 +31,24 @@ export default function DocumentList() {
       const data = await res.json();
       setDocs(data);
     } catch (err) {
-      toast.error("Could not load documents");
+      if (!silent) toast.error("Could not load documents");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, [supabase, tenantId]);
 
   useEffect(() => {
     fetchDocs();
-  }, [tenantId]);
+  }, [fetchDocs]);
+
+  useEffect(() => {
+    const hasActive = docs.some(
+      (doc) => doc.status === "pending" || doc.status === "processing"
+    );
+    if (!hasActive) return;
+    const timer = setInterval(() => fetchDocs(true), 1500);
+    return () => clearInterval(timer);
+  }, [docs, fetchDocs]);
 
   const deleteDocument = async (docId: string) => {
     try {
@@ -85,8 +97,14 @@ export default function DocumentList() {
           className="flex items-center justify-between bg-surface border border-border rounded-lg px-4 py-3 group hover:border-accent/40 transition-colors duration-100"
         >
           <div className="min-w-0">
-            <p className="text-sm font-medium text-text truncate">{doc.title}</p>
-            <p className="font-mono text-xs text-text-2 mt-0.5">{doc.chunk_count} chunks</p>
+            <p className="text-sm font-medium text-text truncate">{doc.title || doc.filename || doc.document_id}</p>
+            <p className="font-mono text-xs text-text-2 mt-0.5">
+              {doc.status && doc.status !== "ready" ? `${doc.status} · ` : ""}
+              {doc.chunk_count} chunks
+            </p>
+            {doc.status === "failed" && doc.error && (
+              <p className="text-xs text-danger mt-0.5 truncate" title={doc.error}>{doc.error}</p>
+            )}
           </div>
           <button
             onClick={() => deleteDocument(doc.document_id)}
